@@ -1,123 +1,136 @@
-import data.Library;
-import model.Admin;
-import model.Book;
-import model.BorrowRecord;
-import model.ClearanceHold;
-import model.Librarian;
-import model.Student;
-
 import java.time.LocalDate;
-import java.util.ArrayList;
 
+// Checks the library rules with sample transactions.
 public class LMSTest {
-    public static void main(String[] args) {
-        Library lib = new Library();
+    private static int passed;
 
-        // 1. Staff login + Inheritance + @Override (students have no login)
-        Admin alice = (Admin) lib.authenticate("alice.garcia", "admin123");
-        Librarian carlo = (Librarian) lib.authenticate("carlo.reyes", "librarian123");
-        check(alice != null && "Admin".equals(alice.getRole()), "Admin login & @Override getRole");
-        check(carlo != null && "Librarian".equals(carlo.getRole()), "Librarian login & @Override getRole");
-        check(alice.displayInfo().contains("University Librarian"), "Admin displayInfo uses super");
-        check(carlo.displayInfo().contains("E001"), "Librarian displayInfo uses super");
-        check(lib.authenticate("ALICE.GARCIA", "admin123") == alice, "Case-insensitive username login");
-        check(lib.authenticate("alice.garcia", "wrong") == null, "Wrong password rejected");
-        check(lib.authenticate("bob", "member123") == null, "Students can't log in");
-
-        // 2. Case-insensitive title search (Overloaded)
-        ArrayList<Book> found = carlo.searchBook(lib, "noli me");
-        check(found.size() == 1 && "101".equals(found.get(0).getIsbn()), "Case-insensitive title search");
-        check(lib.searchByTitle("", "Available").size() == 7, "Available count = 7 initially");
-        check(lib.searchByTitle("", "Borrowed").size() == 3, "Borrowed count = 3 initially");
-
-        // 3. Admin Add, Update by ISBN (Overloaded), Remove available, Reject remove borrowed
-        alice.addBook(lib, "999", "Java OOP Guide", "Nicole & Wendell");
-        Book added = lib.findByIsbn("999");
-        check(added != null && added.isAvailable(), "Admin added book");
-        alice.updateBook(lib, "999", "Java OOP Lecture 6");
-        check("Java OOP Lecture 6".equals(added.getTitle()), "Overloaded updateBook(title)");
-        alice.updateBook(lib, "999", "Java OOP Mastery", "CSU CCIS");
-        check("Java OOP Mastery".equals(added.getTitle()) && "CSU CCIS".equals(added.getAuthor()),
-                "Overloaded updateBook(title, author)");
-        check(denied(() -> alice.removeBook(lib, "101")), "Borrowed book cannot be removed");
-        alice.removeBook(lib, "999");
-        check(lib.findByIsbn("999") == null, "Available book removed");
-
-        // 4. Librarian issues a book at the desk (today, and with a typed borrow date) -> returns it
-        Student bob = lib.findStudent("251-00001");
-        Book frank = lib.findByIsbn("112");
-        BorrowRecord rec = carlo.issueBook(lib, bob, frank);
-        check(!frank.isAvailable() && rec.getBorrowDate().equals(LocalDate.now()), "Issue book today");
-        carlo.processReturn(lib, frank);
-        check(frank.isAvailable(), "Book returned and Available again");
-
-        LocalDate twoDaysAgo = LocalDate.now().minusDays(2);
-        BorrowRecord late = carlo.issueBook(lib, bob, frank, twoDaysAgo);
-        check(late.getBorrowDate().equals(twoDaysAgo)
-                && late.getDueDate().equals(twoDaysAgo.plusDays(lib.getPolicy().getLoanDays())), "Issue book with borrow date");
-        check(denied(() -> carlo.issueBook(lib, bob, lib.findByIsbn("113"), LocalDate.now().plusDays(1))),
-                "Future borrow date rejected");
-        lib.returnBook(frank, carlo);
-
-        // 5. Register / Search / Update student record
-        Student ana = carlo.registerStudent(lib, "Ana Cruz", "251-00002", "BSIT", "2");
-        check(lib.findStudent("251-00002") == ana, "Register student");
-        check(denied(() -> carlo.registerStudent(lib, "Copy", "251-00002", "BSIT", "1")), "Duplicate student ID rejected");
-        check(denied(() -> carlo.registerStudent(lib, "Bad", "M004", "BSIT", "1")), "Old ID format rejected");
-        check(denied(() -> carlo.registerStudent(lib, "Bad", "271-00001", "BSIT", "1")), "Unknown ID prefix rejected");
-        check(denied(() -> carlo.registerStudent(lib, "Bad", "241-0001", "BSIT", "1")), "ID needs 5 digits after the dash");
-        check(lib.searchStudents("ana").size() == 1, "Search student record");
-        lib.updateStudent(carlo, ana, "Ana M. Cruz", "BSCS", "3");
-        check("BSCS".equals(ana.getCourse()) && "Ana M. Cruz".equals(ana.getName()), "Update student record");
-
-        // 6. Overdue -> clearance blocked (seed: Juan's Clean Code is overdue)
-        Student juan = lib.findStudent("261-00001");
-        ClearanceHold hold = lib.getActiveHold(juan);
-        check(hold != null && hold.isBlocked(), "Overdue loan blocks clearance");
-        check(denied(() -> carlo.issueBook(lib, juan, lib.findByIsbn("103"))), "Blocked student can't borrow");
-
-        // 7. Process return with inspection + damage fee
-        Book cleanCode = lib.findByIsbn("108");
-        carlo.processReturn(lib, cleanCode, "Torn cover", 150);
-        check(cleanCode.isAvailable() && lib.getUnpaidFeeTotal(juan) == 150, "Damaged return records fee");
-        check(hold.isBlocked(), "Hold stays after return until hours are met");
-
-        // 8. Service hours -> Hours met? -> Unblock clearance
-        check(denied(() -> lib.unblockClearance(carlo, hold)), "Can't unblock before hours are met");
-        carlo.logServiceHours(lib, hold, hold.getRequiredHours());
-        check(hold.canUnblock(), "Hours met");
-        lib.unblockClearance(carlo, hold);
-        check(!hold.isBlocked() && "Cleared".equals(lib.getClearanceStatus(juan)), "Clearance unblocked");
-        check(denied(() -> carlo.issueBook(lib, juan, lib.findByIsbn("103"))), "Unpaid fee still blocks borrowing");
-        lib.markFeePaid(carlo, lib.getFees().get(0));
-        carlo.issueBook(lib, juan, lib.findByIsbn("103"));
-        check(!lib.findByIsbn("103").isAvailable(), "Eligible student can borrow again");
-
-        // 9. Admin: borrowing rules, librarians, report
-        alice.setBorrowingRules(lib, 14, 2, 3);
-        check(lib.getPolicy().getLoanDays() == 14 && lib.getPolicy().getMaxBooks() == 2, "Admin sets borrowing rules");
-        Librarian newLib = alice.addLibrarian(lib, "Lea Santos", "lib123");
-        check("lea.santos".equals(newLib.getUsername()), "Username is firstname.lastname");
-        check(lib.authenticate("lea.santos", "lib123") == newLib, "Admin adds librarian");
-        check(denied(() -> alice.addLibrarian(lib, "Lea", "x")), "Librarian needs first and last name");
-        alice.removeLibrarian(lib, newLib);
-        check(lib.authenticate("lea.santos", "lib123") == null, "Admin removes librarian");
-        check(alice.generateReport(lib).contains("CAMPUS LIBRARY REPORT"), "Admin generates report");
-
-        System.out.println("ALL LMS TESTS PASSED");
+    // Checks an expected test result.
+    private static void check(boolean result, String name) {
+        if (!result) throw new AssertionError(name);
+        passed++;
+        System.out.println("PASS " + name);
     }
 
-    // true if the action was refused with an exception
-    private static boolean denied(Runnable action) {
+    // Checks the lookups used before opening issue and return forms.
+    private static void checkLookups() {
+        LibraryData data = new LibraryData();
+        Book book = data.availableBook("101");
+        check(book.isAvailable() && book.getIsbn().equals("101"), "ISBN lookup leaves book available");
         try {
-            action.run();
-            return false;
-        } catch (RuntimeException ex) {
-            return true;
+            data.availableBook("108");
+            check(false, "Borrowed book selected");
+        } catch (IllegalArgumentException error) {
+            check(error.getMessage().equals("Book is not available"), "Stop before loan form");
+        }
+        try {
+            data.availableBook("10");
+            check(false, "Partial ISBN selected");
+        } catch (IllegalArgumentException error) {
+            check(error.getMessage().contains("ISBN"), "Exact ISBN required");
+        }
+        BorrowRecord loan = data.loanForReturn("108");
+        check(loan.isOverdue() && loan.getFee() == null, "Preview leaves return unsaved");
+        data.processReturn("108", LocalDate.now(), "Good", "", 0);
+        try {
+            data.loanForReturn("108");
+            check(false, "Returned book inspected again");
+        } catch (IllegalArgumentException error) {
+            check(loan.hasHold() && error.getMessage().contains("already returned"), "Prevent repeat return");
         }
     }
 
-    private static void check(boolean cond, String msg) {
-        if (!cond) throw new AssertionError("Failed: " + msg);
+    // Runs the circulation and account checks.
+    public static void main(String[] args) {
+        checkLookups();
+        LibraryData data = new LibraryData();
+        LocalDate today = LocalDate.now();
+        String bob = "251-00001";
+        String juan = "261-00001";
+        Admin admin = (Admin) data.authenticate("admin", "admin123");
+        Librarian lib = (Librarian) data.authenticate("lib", "lib123");
+        check(admin.getRole().equals("Admin") && lib.getRole().equals("Librarian"), "Roles");
+        check(admin.displayInfo().contains("University Librarian") && lib.displayInfo().contains("E001"), "Staff");
+        check(data.authenticate("lib", "wrong") == null && data.authenticate(bob, "123") == null, "Login refused");
+        lib.logout();
+        check(!lib.login() && lib.login("lib", "lib123"), "Logout and login");
+
+        admin.addLibrarian(data, "E2", "Ana", "ana", "secret");
+        check(data.authenticate("ana", "secret") != null && data.staffList().contains("Ana"), "Add staff");
+        admin.removeLibrarian(data, "E2");
+        check(data.authenticate("ana", "secret") == null, "Remove staff");
+        check(admin.generateReport(data).contains("Total books 3\nAvailable 2\nBorrowed 1\nOverdue 1"
+                + "\nRegistered students 2\nActive holds 1"), "Opening report");
+
+        lib.registerStudent(data, "S1", "Test", "BSCS", "1");
+        lib.updateStudent(data, "S1", "Ana", "BSIT", "2");
+        check(lib.searchStudent(data, "S1").contains("BSIT 2"), "Student registration and edit");
+        admin.addBook(data, "200", "Java", "Lee");
+        lib.updateBook(data, "200", "Java Basics", null);
+        check(lib.searchBook(data, "Basics", "Lee").size() == 1, "Title edit and combined search");
+        admin.updateBook(data, "200", "Java Lab", "Diaz");
+        check(lib.searchBook(data, "Diaz").size() == 1, "Full edit and keyword search");
+        lib.removeBook(data, "200");
+        lib.addBook(data, "201", "Demo", "Test");
+        admin.removeBook(data, "201");
+        check(data.findByIsbn("200") == null && data.findByIsbn("201") == null, "Catalog removal");
+
+        admin.setBorrowingRules(data, 5, 1, 3);
+        BorrowRecord loan = lib.issueBook(data, bob, "101", today.minusDays(5));
+        check(loan.getDueDate().equals(today) && !loan.isOverdue(), "Due today");
+        check(lib.checkAvailability(data, "101").equals("Book is not available"), "Unavailable");
+        try {
+            lib.issueBook(data, bob, "103", today);
+            check(false, "Limit ignored");
+        } catch (IllegalArgumentException error) {
+            check(error.getMessage().contains("limit"), "Book limit");
+        }
+        lib.processReturn(data, "101", today, "Good", "", 0);
+        check(!loan.isOpen() && loan.getBook().isAvailable(), "Normal return");
+        lib.issueBook(data, bob, "101", today);
+        BorrowRecord damaged = lib.processReturn(data, "101", today, "Damaged", "Torn page", 45.50);
+        check(!damaged.getFee().isPaid() && damaged.isOpen(), "Pending damage payment");
+        lib.collectDamageFee(data, "101");
+        check(damaged.getFee().isPaid() && !damaged.isOpen(), "Damage payment closes loan");
+
+        check(lib.trackOverdue(data).contains("108"), "Overdue found");
+        check(lib.blockClearance(data, "108").contains("Blocked"), "Hold applied");
+        try {
+            lib.issueBook(data, juan, "101", today);
+            check(false, "Blocked student borrowed");
+        } catch (IllegalArgumentException error) {
+            check(error.getMessage().contains("blocked"), "Blocked borrowing");
+        }
+        BorrowRecord late = lib.processReturn(data, "108", today.minusDays(1), "Good", "", 0);
+        check(late.isOpen() && !late.isOverdue() && late.getFee() == null, "Held return without fine");
+        lib.assignServiceHours(data, "108", 6);
+        lib.logServiceHours(data, "108", today.minusDays(1), 3);
+        check(!late.getBook().isAvailable() && late.hasHold(), "Partial service");
+        try {
+            lib.unblockClearance(data, "108");
+            check(false, "Cleared too early");
+        } catch (IllegalArgumentException error) {
+            check(late.hasHold(), "Early unblock refused");
+        }
+        try {
+            lib.logServiceHours(data, "108", today.minusDays(1), 3);
+            check(false, "Duplicate day accepted");
+        } catch (IllegalArgumentException error) {
+            check(late.hasHold(), "Duplicate day refused");
+        }
+        lib.logServiceHours(data, "108", today, 3);
+        check(!late.isOpen() && late.getBook().isAvailable(), "Service releases book");
+        check(lib.unblockClearance(data, "108").contains("Cleared"), "Confirm automatic release");
+        check(lib.viewLoans(data, juan).contains("Clearance Clear"), "Clearance restored");
+        check(lib.issueBook(data, juan, "108", today.minusDays(6)).hasHold(), "New overdue loan");
+        BorrowRecord both = lib.processReturn(data, "108", today, "Damaged", "Spine", 10);
+        lib.collectDamageFee(data, "108");
+        check(both.isOpen() && both.hasHold(), "Paid damage with hold");
+        lib.assignServiceHours(data, "108", 3);
+        lib.logServiceHours(data, "108", today, 3);
+        check(!both.isOpen(), "New hold has its own service dates");
+        String backup = admin.backupData(data);
+        check(backup.contains("Torn page") && backup.contains("verified by Carlo")
+                && backup.contains(String.format("%.2f", 55.50)) && !backup.contains("admin123"), "In-memory backup");
+        System.out.println(passed + " checks passed.");
     }
 }

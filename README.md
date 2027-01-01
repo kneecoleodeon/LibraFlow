@@ -2,80 +2,88 @@
 
 **Architecture:** Simple Java OOP + Java Swing (16 source files, no database)
 
-Students **do not log in**. They go to the library desk, and the Librarian records every
-transaction (borrow, return, service hours) in the system.
+## Project structure
 
-## How to Run
-- Double-click **`run.bat`** in File Explorer, OR
-- Open this folder in VS Code and run **`src/Main.java`**, OR
-- Run in PowerShell: `.\run.ps1`
+The 16 Java classes share one source folder. The application keeps its records in memory and uses no database or external libraries.
 
-## Demo Login Accounts (staff only)
-| Role | Username | Password | Pages |
-|---|---|---|---|
-| **Admin** | `alice.garcia` | `admin123` | All pages |
-| **Librarian** | `carlo.reyes` | `librarian123` | All except Librarians and Reports & rules |
+```text
+CSC104_LMS/
+├── src/
+│   ├── Main.java
+│   ├── LibraryData.java
+│   ├── Forms.java
+│   ├── LoginScreen.java
+│   ├── AdminScreen.java
+│   ├── LibrarianScreen.java
+│   ├── User.java
+│   ├── Admin.java
+│   ├── Librarian.java
+│   ├── Student.java
+│   ├── Book.java
+│   ├── BorrowRecord.java
+│   ├── BorrowingPolicy.java
+│   ├── ClearanceHold.java
+│   ├── ServiceSession.java
+│   └── DamageFee.java
+├── test/
+│   └── LMSTest.java
+├── assets/
+│   └── csu_logo.png
+├── diagrams/
+├── .vscode/
+│   └── settings.json
+├── .gitignore
+├── LMS-Review.md
+├── README.md
+├── run.bat
+└── run.ps1
+```
 
-Usernames follow **firstname.lastname**. When the Admin adds a librarian, the username is made
-from the name automatically (Lea Santos → `lea.santos`).
+The launchers compile the app into `bin/`. Tests use `bin-test/`. Git ignores both output folders.
 
-Demo students (records only): **Bob** `251-00001`, **Maria Santos** `241-00001`,
-**Juan Dela Cruz** `261-00001` (overdue book, clearance **Blocked**).
+## Run on Windows
 
-Student IDs must look like `241-00001`, `251-00001` or `261-00001`: one of those three prefixes,
-a dash, then 5 digits. The allowed prefixes are in `STUDENT_ID_PREFIXES` in `Library.java`.
+From the LMS folder, double-click run.bat or use PowerShell.
 
-## Lecture 6 OOP Defense Guide
-1. **Class vs. Object & Encapsulation (`private` + getters/setters):** every class in `src/model/`.
-2. **Constructors & `this` keyword:** every model class uses `this.field = field;`.
-   `Book` and `Student` have overloaded constructors (one calls the other with `this(...)`).
-3. **Inheritance (`extends`) & `super`:** `Admin` and `Librarian` extend `User` and call
-   `super(userId, name, username, password)` and `super.displayInfo()`.
-   `Student` does **not** extend `User` because students have no login.
-4. **Method Overriding (`@Override`):** `getRole()` and `displayInfo()` in `Admin` and `Librarian`;
-   `toString()` in `Book` and `Student`.
-5. **Method Overloading:**
-   - `User.login()` vs `User.login(String username, String password)`
-   - `Admin.updateBook(lib, isbn, newTitle)` vs `Admin.updateBook(lib, isbn, newTitle, newAuthor)`
-   - `Librarian.issueBook(lib, student, book)` vs `Librarian.issueBook(lib, student, book, borrowDate)`
-   - `Librarian.processReturn(lib, book)` vs `Librarian.processReturn(lib, book, damageNotes, fee)`
-   - `Library.searchByTitle(titleQuery)` vs `Library.searchByTitle(titleQuery, statusFilter)`
-   - `Library.borrowBook(actor, student, book)` vs `Library.borrowBook(actor, student, book, borrowDate)`
+```powershell
+.\run.ps1
+```
 
-## Figure 2 (Class Diagram) → Code
-| Diagram class | Java file | Notes |
-|---|---|---|
-| User | `model/User.java` | parent class of Admin and Librarian |
-| Admin | `model/Admin.java` | `addLibrarian/removeLibrarian`, `generateReport`, `backupData`, `setBorrowingRules`, book methods |
-| Librarian | `model/Librarian.java` | `registerStudent`, `searchBook`, `issueBook`, `processReturn`, `trackOverdue`, `logServiceHours` |
-| Student | `model/Student.java` | record only: `studentId`, `name`, `course`, `yearLevel` |
-| Book | `model/Book.java` | `isAvailable()`, `updateDetails()` |
-| BorrowRecord | `model/BorrowRecord.java` | `borrowDate`, `dueDate`, `returnDate`, `status`, `bookCondition`, `isOverdue()`, `markReturned()` |
-| BorrowingPolicy | `model/BorrowingPolicy.java` | `loanDays`, `maxBooks`, `serviceHoursPerDay`, `updatePolicy()` |
-| ClearanceHold | `model/ClearanceHold.java` | `block()`, `canUnblock()`, `unblock()` |
-| ServiceSession | `model/ServiceSession.java` | `verify()` |
-| DamageFee | `model/DamageFee.java` | `setAmount()`, `markPaid()` |
+The launcher looks for a JDK on PATH, in VS Code and in common installation folders.
+To run the checks with a JDK on PATH, use PowerShell from the project root.
 
-All the rules live in `data/Library.java` (the in-memory "database" made of `ArrayList`s).
+```powershell
+.\run.ps1 -CompileOnly
+javac -cp bin -d bin-test test\LMSTest.java
+java -cp "bin-test;bin" LMSTest
+java -cp bin Main
+```
 
-## Figure 1 (Use Cases) → Screens (`ui/AdminUI.java`)
-- *Dashboard* — counts, currently borrowed, recent activity.
-- *Catalog* — Search books, Add / edit book, Remove book (only when it is not borrowed).
-- *Borrowed books* — **Issue book** (student + book + borrow date; checks holds, unpaid fees, max books),
-  **Return** → Inspect book condition → Collect damage fee.
-- *Students* — Register student, Search student record, **View** (loans, clearance), **Edit**.
-- *Clearance* — Track overdue → Block clearance, **Hours** (Assign + Log service hours), **Unblock**, damage fees (**Collect**).
-- *Librarians* (Admin only) — Manage librarian accounts.
-- *Reports & rules* (Admin only) — Generate reports, Set borrowing rules, Back up data (`backup` folder).
+## Classroom walkthrough
 
-## Figure 3 (Activity Diagram) flow in the app
-1. Student asks at the desk → Librarian searches the book → availability shown.
-   Not available → the Librarian tells the student the book is out.
-2. Librarian enters student, book and borrow date → system verifies record and holds →
-   denied if blocked, unpaid fee or too many books → otherwise records the loan and due date.
-3. Overdue → clearance **Blocked** (checked every time a page refreshes).
-4. Student returns the book at the desk → Librarian inspects it → Damaged? → damage fee recorded.
-5. Still on hold? → student renders 2+ hrs of service daily → Librarian logs hours →
-   hours met → **Unblock** → loan closed, book available.
+1. Log in with lib / lib123. Students have no accounts. Logout preserves the shared data until the program closes.
+2. Register student S1, Ana Cruz, BSCS, year 1. Search for S1. Try entering S1 again to check duplicate protection.
+3. Choose Issue book and search for the exact ISBN 101 (Noli Me Tangere). The form title shows Available and the selected book. Enter S1 and today's date in YYYY-MM-DD format, then select Save. The due date is seven days later. Try the same ISBN again. The system stops before asking for a student ID.
+4. Choose Process return, find loan 101 and review the borrower. Select Inspect book condition, then Good. Save today's return date. Check availability and loan history. Cancel at any step before Save to leave the return unrecorded.
+5. Issue 103 (Pride and Prejudice) to S1. Use the Inspect book condition shortcut to look up 103 and go straight to inspection. Choose Damaged. Enter today's date, Torn page and 50, then Save. After collecting the money, type PAID and Save. If you cancel payment, use Collect damage fee to find and settle the unpaid charge.
+6. Use Track overdue. Juan Dela Cruz (261-00001) has 108 (Clean Code), borrowed nine days ago. Try issuing 101 to Juan. Clearance blocks borrowing. Return 108 as Good with yesterday's date. Assign 4 hours to 108. Log 2 hours yesterday. Try the same date again and try early unblocking. Both should fail. Log 2 hours today. Check that 108 is available and Juan is clear.
+7. Log out and use admin / admin123. Generate a report, try changing the minimum to 1, and back up data. The summary includes loan history, sessions and paid fees. Passwords are excluded. Exiting the program clears all changes and the backup.
 
-Updated diagrams: `diagrams/CSC104_Diagram_updated.pdf` (PNG copies in the same folder).
+Bob (251-00001) is the second sample student. Initial limits are 7 days, 3 open loans and a minimum of 2 hours per session. The librarian assigns total service hours. A returned book awaiting service or payment counts as borrowed until closure. Only unreturned books past their due dates count as overdue. No late fee is charged.
+
+## Buttons and storage
+
+Search, Check and View show information. Find loan and Find fee open the next step. Save confirms a record change and shows Successful Save. The payment step is separate from recording the damage. Block and Unblock check the same clearance rules that the program applies automatically.
+
+## Lecture 6
+
+| Topic | Example |
+| --- | --- |
+| Classes and objects | Main.main creates one LibraryData and passes it to LoginScreen |
+| Attributes and methods | Book.available and Book.isAvailable |
+| Constructors and this | User and BorrowRecord constructors |
+| Encapsulation | Private fields, Student.update and BorrowingPolicy.updatePolicy |
+| Inheritance | Admin and Librarian extend User. Student stands alone |
+| super | Both staff constructors and displayInfo methods |
+| Overriding | Admin and Librarian implement getRole and displayInfo |
+| Overloading | Librarian.searchBook and Book.updateDetails |

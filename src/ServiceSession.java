@@ -1,25 +1,33 @@
-package model;
+import java.time.LocalDate;
 
-// One day of library service rendered by a blocked student (Figure 2: ServiceSession)
+// Records one day of verified service.
 public class ServiceSession {
     private String sessionId;
-    private String serviceDate;
+    private LocalDate serviceDate;
     private int hoursRendered;
     private String verifiedBy;
 
-    public ServiceSession(String sessionId, String serviceDate, int hoursRendered) {
+    // Initializes ServiceSession.
+    public ServiceSession(String sessionId, LocalDate serviceDate, int hoursRendered) {
         this.sessionId = sessionId;
         this.serviceDate = serviceDate;
         this.hoursRendered = hoursRendered;
         this.verifiedBy = "";
     }
 
+    // Returns the session id.
     public String getSessionId() { return sessionId; }
-    public String getServiceDate() { return serviceDate; }
+
+    // Returns the service date.
+    public LocalDate getServiceDate() { return serviceDate; }
+
+    // Returns the hours rendered.
     public int getHoursRendered() { return hoursRendered; }
+
+    // Returns the verified by.
     public String getVerifiedBy() { return verifiedBy; }
 
-    // Librarian confirms the hours were really rendered
+    // Records who verified the service.
     public void verify(String librarianName) {
         this.verifiedBy = librarianName;
     }
