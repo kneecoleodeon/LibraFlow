@@ -1,5 +1,4 @@
 import java.awt.*;
-import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -32,7 +31,9 @@ public class Forms {
 
     // Creates a heading in the campus typeface.
     public static JLabel label(String text, int size, Color color) {
-        JLabel label = new JLabel(text);
+        JLabel label = new JLabel();
+        label.putClientProperty("html.disable", true);
+        label.setText(text);
         label.setFont(new Font("Segoe UI", Font.BOLD, size));
         label.setForeground(color);
         return label;
@@ -131,7 +132,7 @@ public class Forms {
     }
 
     // Uses the built-in Windows symbols when available.
-    private ImageIcon menuIcon(String title) {
+    private Icon menuIcon(String title) {
         String symbol = "\uE80F";
         if (title.equals("Catalog")) symbol = "\uE82D";
         if (title.equals("Borrowed books")) symbol = "\uE8AB";
@@ -143,17 +144,21 @@ public class Forms {
     }
 
     // Draws a small icon without an external font or image file.
-    private static ImageIcon icon(String symbol, Color color) {
+    private static Icon icon(String symbol, Color color) {
         Font icons = new Font("Segoe MDL2 Assets", Font.PLAIN, 17);
         if (!icons.canDisplay(symbol.charAt(0))) return null;
-        BufferedImage image = new BufferedImage(20, 20, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D pen = image.createGraphics();
-        pen.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        pen.setColor(color);
-        pen.setFont(icons);
-        pen.drawString(symbol, 1, 17);
-        pen.dispose();
-        return new ImageIcon(image);
+        return new Icon() {
+            public int getIconWidth() { return 20; }
+            public int getIconHeight() { return 20; }
+
+            public void paintIcon(Component component, Graphics g, int x, int y) {
+                Graphics2D pen = (Graphics2D) g.create();
+                pen.setFont(icons);
+                pen.setColor(color);
+                pen.drawString(symbol, x + 1, y + 17);
+                pen.dispose();
+            }
+        };
     }
 
     // Registers one page and the actions allowed for this role.
@@ -225,6 +230,9 @@ public class Forms {
         for (Component item : navigation.getComponents()) {
             JButton tab = (JButton) item;
             boolean active = tab.getText().equals(page);
+            Color marker = active ? new Color(223, 184, 72) : FOREST;
+            tab.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 3, 0, 0, marker), new EmptyBorder(12, 13, 12, 16)));
             tab.setBackground(active ? new Color(36, 94, 59) : FOREST);
             tab.setForeground(active ? Color.WHITE : new Color(200, 222, 209));
         }
@@ -252,11 +260,12 @@ public class Forms {
     private JPanel heading() {
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
-        Box titles = Box.createVerticalBox();
-        titles.add(label(page, 26, INK));
+        JPanel titles = new JPanel(new BorderLayout(0, 2));
+        titles.setOpaque(false);
+        titles.add(label(page, 26, INK), BorderLayout.NORTH);
         String today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy"));
-        titles.add(label(today, 13, MUTED));
-        header.add(titles, BorderLayout.WEST);
+        titles.add(label(today, 13, MUTED), BorderLayout.SOUTH);
+        header.add(titles, BorderLayout.CENTER);
         if (page.equals("Dashboard") || page.equals("Catalog")) {
             JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
             tools.setOpaque(false);
@@ -332,27 +341,33 @@ public class Forms {
     }
 
     // Draws the original progress ring behind a readable count.
-    private JLabel gauge(String caption, int count, int total, Color color) {
-        BufferedImage ring = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D pen = ring.createGraphics();
-        pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        pen.setStroke(new BasicStroke(8, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        pen.setColor(LINE);
-        pen.drawOval(6, 6, 88, 88);
-        pen.setColor(color);
-        if (total > 0) pen.drawArc(6, 6, 88, 88, 90, -360 * count / total);
-        pen.setFont(new Font("Segoe UI", Font.BOLD, 27));
-        String number = String.valueOf(count);
-        pen.setColor(INK);
-        pen.drawString(number, (100 - pen.getFontMetrics().stringWidth(number)) / 2, 59);
-        pen.dispose();
-        JLabel gauge = label(caption, 13, MUTED);
-        gauge.setIcon(new ImageIcon(ring));
-        gauge.setHorizontalAlignment(JLabel.CENTER);
-        gauge.setHorizontalTextPosition(JLabel.CENTER);
-        gauge.setVerticalTextPosition(JLabel.BOTTOM);
-        gauge.setIconTextGap(10);
-        gauge.getAccessibleContext().setAccessibleName(caption + " " + count);
+    private JPanel gauge(String caption, int count, int total, Color color) {
+        JLabel number = new JLabel(String.valueOf(count), JLabel.CENTER) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D pen = (Graphics2D) g.create();
+                pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int size = Math.min(88, Math.min(getWidth(), getHeight()) - 10);
+                int x = (getWidth() - size) / 2;
+                int y = (getHeight() - size) / 2;
+                pen.setStroke(new BasicStroke(8, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                pen.setColor(LINE);
+                pen.drawOval(x, y, size, size);
+                pen.setColor(color);
+                if (total > 0) pen.drawArc(x, y, size, size, 90, (int) Math.round(-360.0 * count / total));
+                pen.dispose();
+                super.paintComponent(g);
+            }
+        };
+        number.setFont(new Font("Segoe UI", Font.BOLD, 27));
+        number.setForeground(INK);
+        number.getAccessibleContext().setAccessibleName(caption + " " + count);
+        JLabel name = label(caption, 13, MUTED);
+        name.setHorizontalAlignment(JLabel.CENTER);
+        JPanel gauge = new JPanel(new BorderLayout(0, 6));
+        gauge.setOpaque(false);
+        gauge.add(number, BorderLayout.CENTER);
+        gauge.add(name, BorderLayout.SOUTH);
         return gauge;
     }
 
