@@ -1,3 +1,4 @@
+import javax.swing.JButton;
 import java.time.LocalDate;
 import java.util.ArrayList;
 
@@ -11,18 +12,17 @@ public class LibrarianScreen {
     public LibrarianScreen(LibraryData data, Librarian staff) {
         this.data = data;
         this.staff = staff;
-        forms = new Forms(staff.getRole() + " - " + staff.displayInfo());
-        String[] actions = {
-            "Search books", "Search by title and author", "Check availability",
-            "Issue book", "Process return", "Inspect book condition", "Collect damage fee",
-            "Track overdue", "Block clearance", "Assign service hours", "Log service hours", "Unblock clearance",
-            "Register student", "Search student", "View loans and clearance", "Update student",
-            "Add book", "Edit title", "Edit book", "Remove book"
-        };
-        for (String action : actions) {
-            forms.button(action).addActionListener(e -> handle(action));
+        forms = new Forms(data, staff);
+        forms.addPage("Dashboard", "Add book");
+        forms.addPage("Catalog", "Add book", "Edit title", "Edit book", "Remove book",
+                "Search books", "Search by title and author", "Check availability");
+        forms.addPage("Borrowed books", "Issue book", "Process return", "Inspect book condition",
+                "Collect damage fee", "Track overdue");
+        forms.addPage("Students", "Register student", "Search student", "View loans and clearance", "Update student");
+        forms.addPage("Clearance", "Assign service hours", "Log service hours", "Block clearance", "Unblock clearance");
+        for (JButton button : forms.getActions()) {
+            button.addActionListener(e -> handle(button.getText()));
         }
-        forms.button("Logout").addActionListener(e -> forms.logout(staff, data));
         forms.show();
     }
 
@@ -38,6 +38,7 @@ public class LibrarianScreen {
         } catch (IllegalArgumentException error) {
             forms.message(error.getMessage());
         }
+        forms.refresh();
     }
 
     // Opens the selected staff task.

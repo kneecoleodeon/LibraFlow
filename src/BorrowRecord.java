@@ -29,6 +29,20 @@ public class BorrowRecord {
     // Returns the book.
     public Book getBook() { return book; }
 
+    // Returns the issue date for the dashboard.
+    public LocalDate getBorrowDate() { return borrowDate; }
+
+    // Returns the physical return date, if any.
+    public LocalDate getReturnDate() { return returnDate; }
+
+    // Shows the next step for a blocked loan.
+    public String serviceProgress() {
+        if (!hasHold()) return "Clear";
+        if (returnDate == null) return "Return book";
+        if (fee != null && !fee.isPaid()) return "Collect fee";
+        return hold.progress();
+    }
+
     // Returns the due date.
     public LocalDate getDueDate() { return dueDate; }
 

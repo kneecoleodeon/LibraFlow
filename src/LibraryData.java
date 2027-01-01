@@ -25,6 +25,18 @@ public final class LibraryData {
         issueBook(carlo, "261-00001", "108", LocalDate.now().minusDays(9));
     }
 
+    // Supplies the catalog without allowing the screen to remove entries.
+    public ArrayList<Book> getBooks() { return new ArrayList<>(books); }
+
+    // Supplies the transactions in issue order.
+    public ArrayList<BorrowRecord> getLoans() { return new ArrayList<>(borrowRecords); }
+
+    // Supplies registered students for the desk list.
+    public ArrayList<Student> getStudents() { return new ArrayList<>(students); }
+
+    // Supplies the directory for the admin screen.
+    public ArrayList<Librarian> getLibrarians() { return new ArrayList<>(librarians); }
+
     // Rejects a missing value.
     public static void require(String value, String label) {
         if (value == null || value.trim().isEmpty()) {

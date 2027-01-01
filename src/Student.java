@@ -24,6 +24,15 @@ public final class Student {
     // Returns the student id.
     public String getStudentId() { return studentId; }
 
+    // Returns the student's name.
+    public String getName() { return name; }
+
+    // Returns the student's course.
+    public String getCourse() { return course; }
+
+    // Returns the student's year level.
+    public String getYearLevel() { return yearLevel; }
+
     // Shows identifying details.
     public String displayInfo() {
         return name + " (" + studentId + ") - " + course + " " + yearLevel;

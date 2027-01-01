@@ -71,6 +71,12 @@ public final class ClearanceHold {
         clearedDate = LocalDate.now();
     }
 
+    // Shows assigned hours and the amount already completed.
+    public String progress() {
+        if (requiredHours == 0) return "Assign hours";
+        return hoursRendered + "/" + requiredHours + " hours";
+    }
+
     // Formats the record for review and backup.
     public String summary() {
         String result = holdId + " " + status + " " + hoursRendered + "/" + requiredHours + " hours";

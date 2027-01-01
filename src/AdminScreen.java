@@ -1,3 +1,5 @@
+import javax.swing.JButton;
+
 // Shows the admin menu.
 public class AdminScreen {
     private LibraryData data;
@@ -8,16 +10,14 @@ public class AdminScreen {
     public AdminScreen(LibraryData data, Admin staff) {
         this.data = data;
         this.staff = staff;
-        forms = new Forms(staff.getRole() + " - " + staff.displayInfo());
-        String[] actions = {
-            "List librarians", "Add librarian", "Remove librarian",
-            "Set borrowing rules", "Generate report", "Back up data",
-            "Add book", "Edit title", "Edit book", "Remove book"
-        };
-        for (String action : actions) {
-            forms.button(action).addActionListener(e -> handle(action));
+        forms = new Forms(data, staff);
+        forms.addPage("Dashboard", "Add book");
+        forms.addPage("Catalog", "Add book", "Edit title", "Edit book", "Remove book");
+        forms.addPage("Librarians", "Add librarian", "List librarians", "Remove librarian");
+        forms.addPage("Reports & rules", "Generate report", "Set borrowing rules", "Back up data");
+        for (JButton button : forms.getActions()) {
+            button.addActionListener(e -> handle(button.getText()));
         }
-        forms.button("Logout").addActionListener(e -> forms.logout(staff, data));
         forms.show();
     }
 
@@ -33,6 +33,7 @@ public class AdminScreen {
         } catch (IllegalArgumentException error) {
             forms.message(error.getMessage());
         }
+        forms.refresh();
     }
 
     // Opens the selected staff task.
