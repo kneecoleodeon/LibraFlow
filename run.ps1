@@ -48,7 +48,7 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "Compilation succeeded."
 
 if (-not $CompileOnly) {
-    Write-Host "Launching Campus Library System..."
+    Write-Host "Launching LibraFlow..."
     $Launcher = if (Test-Path $Javaw) { $Javaw } else { $Java }
     Start-Process -FilePath $Launcher -ArgumentList "-cp", $BinDir, "Main" -WorkingDirectory $ProjectRoot -WindowStyle Normal
 }

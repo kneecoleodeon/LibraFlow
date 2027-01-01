@@ -10,7 +10,7 @@ import javax.swing.JTextField;
 // Checks staff credentials and opens the correct menu.
 public class LoginScreen {
     private LibraryData data;
-    private JFrame window = new JFrame("Campus Library System");
+    private JFrame window = new JFrame("LibraFlow");
     private JTextField username = new JTextField(16);
     private JPasswordField password = new JPasswordField(16);
 

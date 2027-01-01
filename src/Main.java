@@ -1,6 +1,6 @@
 import javax.swing.SwingUtilities;
 
-// Starts the Campus Library System.
+// Starts LibraFlow.
 public class Main {
     // Starts the program.
     public static void main(String[] args) {

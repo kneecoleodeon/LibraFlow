@@ -1,13 +1,35 @@
-# Library Management System
+# LibraFlow: Campus Library System
 
-**Architecture:** Simple Java OOP + Java Swing (16 source files, no database)
+## Overview
+
+LibraFlow is a Java Swing application for the campus library counter. Librarians register students, look up books, and record loans and returns. Students transact at the counter without signing in.
+
+## Problem
+
+With handwritten logbooks, staff may need to check several entries to find out who borrowed a book, when it is due, or whether it came back damaged. These searches can delay students and lead to missed returns or incorrect clearance records.
+
+## Objective
+
+Help staff record transactions, monitor due dates, and track the damage payments and service hours needed to clear each loan.
+
+## Main features
+
+- **Books and students.** Manage the catalog, update student records, and view each student's loans and clearance status.
+- **Borrowing.** Search for a book, check availability and eligibility, and show the due date when the librarian issues it.
+- **Returns and damage.** Inspect returned books and record damage notes, charges, and payments. Overdue books carry no late fee.
+- **Clearance and service.** An overdue loan blocks clearance. The librarian records the return, collects any damage fee, assigns service hours, and verifies each session. When the required hours are complete, the system clears that hold and makes the book available again.
+- **Administration.** Manage librarian accounts, set borrowing rules, generate reports, and create an in-memory backup.
+
+## Storage
+
+All records and the backup stay in memory. Logging out keeps them available to the next staff member. Closing the application resets the demo.
 
 ## Project structure
 
 The 16 Java classes share one source folder. The application keeps its records in memory and uses no database or external libraries.
 
 ```text
-CSC104_LMS/
+LibraFlow/
 ├── src/
 │   ├── Main.java
 │   ├── LibraryData.java

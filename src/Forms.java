@@ -17,7 +17,7 @@ public class Forms {
 
     // Initializes Forms.
     public Forms(String title) {
-        window = new JFrame(title);
+        window = new JFrame("LibraFlow - " + title);
         window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         window.add(panel);
     }
@@ -110,7 +110,7 @@ public class Forms {
         area.setRows(Math.min(16, area.getLineCount()));
         area.setColumns(48);
         area.setCaretPosition(0);
-        JOptionPane.showMessageDialog(window, new JScrollPane(area), "Campus Library System",
+        JOptionPane.showMessageDialog(window, new JScrollPane(area), "LibraFlow",
                 JOptionPane.PLAIN_MESSAGE);
     }
 
