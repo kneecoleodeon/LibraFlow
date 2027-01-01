@@ -26,8 +26,7 @@ public class LoginScreen {
         window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         window.setResizable(false);
         window.pack();
-        window.setLocationRelativeTo(null);
-        window.setVisible(true);
+        Forms.showWindow(window, window.getSize(), window.getSize());
         username.requestFocusInWindow();
     }
 

@@ -42,6 +42,7 @@ public class LMSTest {
     // Runs the circulation and account checks.
     public static void main(String[] args) {
         checkLookups();
+        checkDailyHours();
         LibraryData data = new LibraryData();
         LocalDate today = LocalDate.now();
         String bob = "251-00001";
@@ -132,5 +133,30 @@ public class LMSTest {
         check(backup.contains("Torn page") && backup.contains("verified by Carlo")
                 && backup.contains(String.format("%.2f", 55.50)) && !backup.contains("admin123"), "In-memory backup");
         System.out.println(passed + " checks passed.");
+    }
+
+    private static void checkDailyHours() {
+        LibraryData data = new LibraryData();
+        Librarian lib = (Librarian) data.authenticate("lib", "lib123");
+        BorrowingPolicy policy = data.getPolicy();
+        try {
+            policy.updatePolicy(8, 4, 25);
+            throw new AssertionError("Accepted a 25-hour daily minimum");
+        } catch (IllegalArgumentException expected) {
+            check(policy.getLoanDays() == 7 && policy.getMaxBooks() == 3
+                    && policy.getServiceHoursPerDay() == 2, "Invalid daily minimum preserves policy");
+        }
+        LocalDate today = LocalDate.now();
+        BorrowRecord loan = lib.processReturn(data, "108", today, "Good", "", 0);
+        lib.assignServiceHours(data, "108", 24);
+        try {
+            lib.logServiceHours(data, "108", today, 25);
+            throw new AssertionError("Accepted a 25-hour session");
+        } catch (IllegalArgumentException expected) {
+            check(loan.hasHold() && loan.serviceProgress().equals("0/24 hours"), "Invalid session preserves hold");
+        }
+        policy.updatePolicy(7, 3, 24);
+        lib.logServiceHours(data, "108", today, 24);
+        check(!loan.isOpen(), "A 24-hour session can complete a hold");
     }
 }

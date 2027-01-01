@@ -196,9 +196,25 @@ public class Forms {
     public void show() {
         JButton home = (JButton) navigation.getComponent(0);
         home.doClick(0);
+        window.pack();
+        showWindow(window, new Dimension(1180, 735), new Dimension(1080, 650));
+    }
+
+    // Keep all controls reachable when display scaling leaves a small desktop.
+    static void showWindow(JFrame window, Dimension preferred, Dimension minimum) {
         Rectangle desktop = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        window.setMinimumSize(new Dimension(Math.min(1080, desktop.width), Math.min(650, desktop.height)));
-        window.setSize(Math.min(1180, desktop.width), Math.min(735, desktop.height));
+        if (minimum.width > desktop.width || minimum.height > desktop.height) {
+            Container body = window.getContentPane();
+            Insets frame = window.getInsets();
+            body.setPreferredSize(new Dimension(minimum.width - frame.left - frame.right,
+                    minimum.height - frame.top - frame.bottom));
+            JScrollPane viewport = new JScrollPane(body);
+            viewport.getVerticalScrollBar().setUnitIncrement(20);
+            viewport.getHorizontalScrollBar().setUnitIncrement(20);
+            window.setContentPane(viewport);
+        }
+        window.setMinimumSize(new Dimension(Math.min(minimum.width, desktop.width), Math.min(minimum.height, desktop.height)));
+        window.setSize(Math.min(preferred.width, desktop.width), Math.min(preferred.height, desktop.height));
         window.setLocationRelativeTo(null);
         window.setVisible(true);
     }
@@ -512,9 +528,14 @@ public class Forms {
             }
             form.add(field(labels[i], fields[i]));
         }
-        int choice = dialog(title, form, 0, action, "Cancel");
-        if (choice != 0) return null;
-        return readFields(fields, labels);
+        while (dialog(title, form, 0, action, "Cancel") == 0) {
+            try {
+                return readFields(fields, labels);
+            } catch (IllegalArgumentException error) {
+                message(error.getMessage());
+            }
+        }
+        return null;
     }
 
     // Reads each value and checks for empty fields.

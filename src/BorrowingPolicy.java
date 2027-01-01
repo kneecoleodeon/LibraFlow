@@ -20,8 +20,8 @@ public final class BorrowingPolicy {
 
     // Validates all limits before changing the rules.
     public void updatePolicy(int loanDays, int maxBooks, int serviceHoursPerDay) {
-        if (loanDays < 1 || maxBooks < 1 || serviceHoursPerDay < 2) {
-            throw new IllegalArgumentException("Use positive loan days and book limit, and at least 2 hours per day.");
+        if (loanDays < 1 || maxBooks < 1 || serviceHoursPerDay < 2 || serviceHoursPerDay > 24) {
+            throw new IllegalArgumentException("Use positive loan days and book limit, and 2 to 24 hours per day.");
         }
         this.loanDays = loanDays;
         this.maxBooks = maxBooks;

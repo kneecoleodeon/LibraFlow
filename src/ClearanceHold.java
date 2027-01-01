@@ -39,8 +39,8 @@ public final class ClearanceHold {
         if (requiredHours == 0) {
             throw new IllegalArgumentException("Assign service hours first.");
         }
-        if (hours < minimum) {
-            throw new IllegalArgumentException("Log at least " + minimum + " hours per session.");
+        if (hours < minimum || hours > 24) {
+            throw new IllegalArgumentException("Log between " + minimum + " and 24 hours per session.");
         }
         for (ServiceSession session : sessions) {
             if (session.getServiceDate().equals(date)) {
