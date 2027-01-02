@@ -1044,8 +1044,7 @@ public class Forms {
         return action;
     }
 
-    private JPanel studentProfile(Student student) {
-        data.trackOverdue();
+    private JPanel studentPanel(Student student, JPanel content) {
         boolean clear = data.activeHolds(student).isEmpty();
         JPanel profile = new JPanel(new BorderLayout(12, 14));
         profile.setBorder(new EmptyBorder(8, 12, 6, 12));
@@ -1063,7 +1062,13 @@ public class Forms {
         identity.add(name, BorderLayout.CENTER);
         identity.add(recordField("Clearance", badge(clear ? "Clear" : "Blocked", clear)), BorderLayout.EAST);
         profile.add(identity, BorderLayout.NORTH);
+        profile.add(content, BorderLayout.CENTER);
+        profile.setPreferredSize(new Dimension(RECORD_WIDTH + 24, profile.getPreferredSize().height));
+        return profile;
+    }
 
+    private JPanel studentProfile(Student student) {
+        data.trackOverdue();
         JPanel history = new JPanel(new BorderLayout(0, 10));
         history.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, LINE), new EmptyBorder(14, 0, 0, 0)));
@@ -1081,9 +1086,7 @@ public class Forms {
             list.setPreferredSize(new Dimension(RECORD_WIDTH, Math.min(222, entries.getPreferredSize().height)));
             history.add(list, BorderLayout.CENTER);
         }
-        profile.add(history, BorderLayout.CENTER);
-        profile.setPreferredSize(new Dimension(RECORD_WIDTH + 24, profile.getPreferredSize().height));
-        return profile;
+        return studentPanel(student, history);
     }
 
     private JPanel recordField(String caption, JLabel value) {
@@ -1094,7 +1097,7 @@ public class Forms {
         return field;
     }
 
-    private JPanel loanEntry(BorrowRecord loan) {
+    private JPanel loanCard(BorrowRecord loan) {
         JPanel row = card();
         row.setBorder(new EmptyBorder(13, 15, 13, 15));
         JPanel title = new JPanel(new BorderLayout(10, 0));
@@ -1118,7 +1121,11 @@ public class Forms {
         issuer.setToolTipText(loan.getIssuedBy().displayInfo());
         issuer.getAccessibleContext().setAccessibleDescription(issuer.getToolTipText());
         row.add(facts, BorderLayout.CENTER);
+        return row;
+    }
 
+    private JPanel loanEntry(BorrowRecord loan) {
+        JPanel row = loanCard(loan);
         JPanel notes = new JPanel(new BorderLayout(0, 8));
         if (loan.getReturnDate() != null) {
             JTextArea details = new JTextArea();
@@ -1340,8 +1347,13 @@ public class Forms {
 
     // Review the borrower and inspect the book in the same step.
     public String condition(BorrowRecord loan) {
+        JPanel inspection = new JPanel(new BorderLayout(0, 16));
+        inspection.add(loanCard(loan), BorderLayout.CENTER);
+        JLabel prompt = label("What condition is the book in?", 14, INK);
+        prompt.setHorizontalAlignment(JLabel.CENTER);
+        inspection.add(prompt, BorderLayout.SOUTH);
         String[] options = {"Good", "Damaged", "Cancel"};
-        int choice = dialog("Inspect book condition", messageBody(loan.summary()), 2, options);
+        int choice = dialog("Inspect book condition", studentPanel(loan.getStudent(), inspection), 2, options);
         if (choice == 0 || choice == 1) return options[choice];
         return null;
     }
