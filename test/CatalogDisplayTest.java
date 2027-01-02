@@ -1,6 +1,7 @@
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 
@@ -16,6 +17,8 @@ public class CatalogDisplayTest {
         data.addBook("QA-1", title, "A. Reyes");
         Forms desk = new Forms(data, data.authenticate("lib", "lib123"));
         desk.addPage("Dashboard", "Add book");
+        desk.addPage("Catalog");
+        desk.addPage("Borrowed books");
         desk.show();
         Window window = SwingUtilities.getWindowAncestor(desk.getActions().get(0));
         try {
@@ -29,10 +32,30 @@ public class CatalogDisplayTest {
                     || !"Total library books 4".equals(count.getAccessibleContext().getAccessibleName())) {
                 throw new AssertionError("The catalog total must be accessible, scalable Segoe UI text.");
             }
+            JButton remove = findButton(window, "Remove Clean Code");
+            if (remove == null || remove.isEnabled()) throw new AssertionError("A borrowed book can be removed.");
+            findButton(window, "Catalog").doClick(0);
+            findButton(window, "Available (3)").doClick(0);
+            if (findLabel(window, "Showing 3 of 4 books") == null) throw new AssertionError("Availability filter");
+            findButton(window, "Borrowed books").doClick(0);
+            if (findLabel(window, "Juan Dela Cruz") == null) throw new AssertionError("Missing borrower");
             System.out.println("Catalog display check passed.");
         } finally {
             window.dispose();
         }
+    }
+
+    private static JButton findButton(Container panel, String name) {
+        for (Component child : panel.getComponents()) {
+            if (child instanceof JButton && name.equals(child.getAccessibleContext().getAccessibleName())) {
+                return (JButton) child;
+            }
+            if (child instanceof Container) {
+                JButton button = findButton((Container) child, name);
+                if (button != null) return button;
+            }
+        }
+        return null;
     }
 
     private static JLabel findLabel(Container panel, String text) {

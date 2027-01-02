@@ -14,8 +14,7 @@ public class LibrarianScreen {
         this.staff = staff;
         forms = new Forms(data, staff);
         forms.addPage("Dashboard", "Add book");
-        forms.addPage("Catalog", "Add book", "Edit title", "Edit book", "Remove book",
-                "Search books", "Search by title and author", "Check availability");
+        forms.addPage("Catalog", "Search by title and author", "Check availability");
         forms.addPage("Borrowed books", "Issue book", "Process return", "Inspect book condition",
                 "Collect damage fee", "Track overdue");
         forms.addPage("Students", "Register student", "Search student", "View loans and clearance", "Update student");
@@ -29,12 +28,8 @@ public class LibrarianScreen {
     // Routes a click and displays input errors.
     private void handle(String action) {
         try {
-            if (action.equals("Add book") || action.equals("Edit title")
-                    || action.equals("Edit book") || action.equals("Remove book")) {
-                forms.editCatalog(staff, data, action);
-            } else {
-                choose(action);
-            }
+            if (action.equals("Add book")) forms.addBook();
+            else choose(action);
         } catch (IllegalArgumentException error) {
             forms.message(error.getMessage());
         }
@@ -43,8 +38,13 @@ public class LibrarianScreen {
 
     // Opens the selected staff task.
     private void choose(String action) {
-        if (action.equals("Search books") || action.equals("Search by title and author")) {
-            search(action);
+        if (action.equals("Search by title and author")) {
+            String[] fields = forms.ask(action, "Search", "Title", "Author");
+            if (fields == null) return;
+            ArrayList<Book> matches = staff.searchBook(data, fields[0], fields[1]);
+            String result = "";
+            for (Book book : matches) result += book + "\n";
+            forms.message(matches.isEmpty() ? "No matching books." : result);
         } else if (action.equals("Issue book")) {
             issue();
         } else if (action.equals("Process return")) {
@@ -65,23 +65,6 @@ public class LibrarianScreen {
         } else {
             clearanceAction(action);
         }
-    }
-
-    // Matches books by keyword or by title and author.
-    private void search(String action) {
-        ArrayList<Book> books;
-        if (action.equals("Search books")) {
-            String[] v = forms.ask(action, "Search", "Title, author or ISBN");
-            if (v == null) return;
-            books = staff.searchBook(data, v[0]);
-        } else {
-            String[] v = forms.ask(action, "Search", "Title", "Author");
-            if (v == null) return;
-            books = staff.searchBook(data, v[0], v[1]);
-        }
-        String result = "";
-        for (Book book : books) result += book + "\n";
-        forms.message(books.isEmpty() ? "No matching books." : result);
     }
 
     // Checks the selected ISBN before opening the loan form.

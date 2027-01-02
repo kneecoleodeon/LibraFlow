@@ -8,6 +8,8 @@ public class Admin extends User {
         this.title = title;
     }
 
+    public String getTitle() { return title; }
+
     // Identifies the account type.
     @Override
     public String getRole() {

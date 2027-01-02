@@ -12,7 +12,8 @@ public class AdminScreen {
         this.staff = staff;
         forms = new Forms(data, staff);
         forms.addPage("Dashboard", "Add book");
-        forms.addPage("Catalog", "Add book", "Edit title", "Edit book", "Remove book");
+        forms.addPage("Catalog");
+        forms.addPage("Borrowed books");
         forms.addPage("Librarians", "Add librarian", "List librarians", "Remove librarian");
         forms.addPage("Reports & rules", "Generate report", "Set borrowing rules", "Back up data");
         for (JButton button : forms.getActions()) {
@@ -24,12 +25,8 @@ public class AdminScreen {
     // Routes a click and displays input errors.
     private void handle(String action) {
         try {
-            if (action.equals("Add book") || action.equals("Edit title")
-                    || action.equals("Edit book") || action.equals("Remove book")) {
-                forms.editCatalog(staff, data, action);
-            } else {
-                choose(action);
-            }
+            if (action.equals("Add book")) forms.addBook();
+            else choose(action);
         } catch (IllegalArgumentException error) {
             forms.message(error.getMessage());
         }

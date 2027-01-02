@@ -1,4 +1,5 @@
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 // Links a student, a book and the issuing librarian.
 public class BorrowRecord {
@@ -6,6 +7,7 @@ public class BorrowRecord {
     private Book book;
     private Librarian issuedBy;
     private LocalDate borrowDate;
+    private LocalTime borrowTime;
     private LocalDate dueDate;
     private LocalDate returnDate;
     private String status = "Borrowed";
@@ -19,6 +21,8 @@ public class BorrowRecord {
         this.book = book;
         this.issuedBy = issuedBy;
         this.borrowDate = borrowDate;
+        // Backdated loans have no recorded checkout time.
+        if (borrowDate.equals(LocalDate.now())) borrowTime = LocalTime.now();
         this.dueDate = dueDate;
         book.setAvailable(false);
     }
@@ -31,6 +35,8 @@ public class BorrowRecord {
 
     // Returns the issue date for the dashboard.
     public LocalDate getBorrowDate() { return borrowDate; }
+
+    public LocalTime getBorrowTime() { return borrowTime; }
 
     // Returns the physical return date, if any.
     public LocalDate getReturnDate() { return returnDate; }

@@ -3,6 +3,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.border.EmptyBorder;
 
 // Shares the library dashboard, navigation and dialogs between staff screens.
@@ -14,10 +16,15 @@ public class Forms {
     private static final Color MUTED = new Color(88, 105, 98);
     private static final Color LINE = new Color(225, 232, 228);
     private static final Color AMBER = new Color(186, 106, 28);
+    private final boolean smallScreen =
+            GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds().width < 1080;
+    private final User staff;
+    private final JPanel results = new JPanel(new BorderLayout(0, 10));
+    private JButton addBookButton;
     private JFrame window;
     private LibraryData data;
     private JPanel navigation = new JPanel(new GridLayout(0, 1, 0, 5));
-    private JPanel content = new JPanel(new BorderLayout(16, 18));
+    private JPanel content = new JPanel(new BorderLayout(smallScreen ? 14 : 28, 20));
     private ArrayList<JButton> actions = new ArrayList<>();
     private JPanel toolbar;
     private String page;
@@ -39,8 +46,64 @@ public class Forms {
         return label;
     }
 
+    static JLabel plain(String text, int size, Color color) {
+        JLabel value = label(text, size, color);
+        value.setFont(value.getFont().deriveFont(Font.PLAIN));
+        return value;
+    }
+
+    // Hints are painted separately so a blank field always stays empty.
+    static JPanel entry(String name, JTextField input, String hint, String symbol) {
+        input.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        input.setBorder(new EmptyBorder(9, 10, 9, 10));
+        input.setOpaque(false);
+        input.getAccessibleContext().setAccessibleName(hint);
+        JPanel box = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintChildren(Graphics g) {
+                super.paintChildren(g);
+                if (input.getDocument().getLength() == 0) {
+                    g.setColor(new Color(114, 120, 116));
+                    g.setFont(input.getFont());
+                    int baseline = input.getBaseline(input.getWidth(), input.getHeight());
+                    g.drawString(hint, input.getX() + 11, input.getY() + baseline);
+                }
+            }
+        };
+        box.setBorder(BorderFactory.createLineBorder(new Color(192, 197, 194), 1, true));
+        box.add(input, BorderLayout.CENTER);
+        if (symbol != null) {
+            JLabel glyph = new JLabel(icon(symbol, MUTED));
+            glyph.setBorder(new EmptyBorder(0, 12, 0, 0));
+            box.add(glyph, BorderLayout.WEST);
+        }
+        if (name == null) return box;
+        JPanel group = new JPanel(new BorderLayout(0, 6));
+        JLabel caption = label(name, 13, INK);
+        caption.setLabelFor(input);
+        group.add(caption, BorderLayout.NORTH);
+        group.add(box, BorderLayout.CENTER);
+        return group;
+    }
+
     // Gives actions a consistent size and a visible hover state.
     public static JButton button(String text, boolean primary) {
+        JButton button = surfaceButton(text);
+        button.setForeground(primary ? Color.WHITE : GREEN);
+        button.setBackground(primary ? GREEN : MINT);
+        button.getModel().addChangeListener(e -> {
+            boolean hover = button.getModel().isRollover() || button.getModel().isPressed();
+            if (primary) button.setBackground(hover ? FOREST : GREEN);
+            else button.setBackground(hover ? new Color(210, 233, 218) : MINT);
+        });
+        return button;
+    }
+
+    private static JButton surfaceButton(String text) {
+        return surfaceButton(text, 12, null);
+    }
+
+    private static JButton surfaceButton(String text, int radius, Color edge) {
         JButton button = new JButton(text) {
             // Paints the soft corners used in the original staff portal.
             @Override
@@ -48,23 +111,22 @@ public class Forms {
                 Graphics2D pen = (Graphics2D) g.create();
                 pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 pen.setColor(getBackground());
-                pen.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                pen.fillRoundRect(0, 0, getWidth(), getHeight(), radius, radius);
+                if (edge != null) {
+                    pen.setColor(edge);
+                    pen.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, radius, radius);
+                }
                 pen.dispose();
                 super.paintComponent(g);
             }
         };
         button.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        button.setForeground(primary ? Color.WHITE : GREEN);
-        button.setBackground(primary ? GREEN : MINT);
+        button.setForeground(GREEN);
+        button.setBackground(Color.WHITE);
         button.setContentAreaFilled(false);
         button.setOpaque(false);
         button.setBorder(new EmptyBorder(10, 15, 10, 15));
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        button.getModel().addChangeListener(e -> {
-            boolean hover = button.getModel().isRollover() || button.getModel().isPressed();
-            if (primary) button.setBackground(hover ? FOREST : GREEN);
-            else button.setBackground(hover ? new Color(210, 233, 218) : MINT);
-        });
         return button;
     }
 
@@ -87,25 +149,41 @@ public class Forms {
     // Opens a shared workspace for the signed-in staff member.
     public Forms(LibraryData data, User staff) {
         this.data = data;
+        this.staff = staff;
         window = new JFrame("LibraFlow - " + staff.getRole());
         window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        window.getContentPane().setBackground(Color.WHITE);
         window.add(sidebar(staff), BorderLayout.WEST);
-        content.setBackground(new Color(247, 248, 249));
-        content.setBorder(new EmptyBorder(24, 26, 24, 26));
+        content.setBackground(Color.WHITE);
+        content.setBorder(smallScreen ? new EmptyBorder(15, 16, 12, 16) : new EmptyBorder(34, 36, 26, 36));
         window.add(content, BorderLayout.CENTER);
-        search.addActionListener(e -> refresh());
+        search.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { updateResults(); }
+            public void removeUpdate(DocumentEvent e) { updateResults(); }
+            public void changedUpdate(DocumentEvent e) { updateResults(); }
+        });
     }
 
     // Keeps the staff account and logout available on every page.
     private JPanel sidebar(User staff) {
-        JPanel side = new JPanel(new BorderLayout(0, 32));
-        side.setPreferredSize(new Dimension(220, 0));
-        side.setBorder(new EmptyBorder(26, 16, 20, 16));
-        side.setBackground(FOREST);
+        JPanel side = new JPanel(new BorderLayout(0, 18)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D pen = (Graphics2D) g.create();
+                pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                pen.setColor(FOREST);
+                pen.fillRoundRect(-22, 0, getWidth() + 22, getHeight(), 44, 44);
+                pen.dispose();
+            }
+        };
+        side.setOpaque(false);
+        side.setPreferredSize(new Dimension(smallScreen ? 196 : 216, 0));
+        side.setBorder(smallScreen ? new EmptyBorder(15, 9, 12, 9) : new EmptyBorder(32, 14, 28, 14));
         Color pale = new Color(197, 219, 205);
         Box brand = Box.createVerticalBox();
-        brand.add(label("CARAGA STATE UNIVERSITY", 11, new Color(223, 184, 72)));
-        brand.add(label("LibraFlow", 26, Color.WHITE));
+        brand.add(label("CARAGA STATE UNIVERSITY", 11, pale));
+        brand.add(Box.createVerticalStrut(6));
+        brand.add(label("Library", 21, Color.WHITE));
         side.add(brand, BorderLayout.NORTH);
 
         JPanel menu = new JPanel(new BorderLayout());
@@ -119,8 +197,13 @@ public class Forms {
         JLabel name = label(staff.getName(), 15, Color.WHITE);
         name.setToolTipText(staff.displayInfo());
         account.add(name, BorderLayout.NORTH);
-        account.add(label(staff.getRole(), 12, pale), BorderLayout.CENTER);
-        JButton logout = button("Logout", false);
+        JLabel role = plain(staff instanceof Admin ? ((Admin) staff).getTitle() : staff.getRole(), 13, pale);
+        role.setFont(role.getFont().deriveFont(Font.ITALIC));
+        role.setBorder(new EmptyBorder(0, 0, 7, 0));
+        account.add(role, BorderLayout.CENTER);
+        JButton logout = surfaceButton("Log out");
+        logout.setIcon(icon("\uE8AC", FOREST));
+        logout.setIconTextGap(10);
         logout.addActionListener(e -> {
             staff.logout();
             window.dispose();
@@ -133,7 +216,7 @@ public class Forms {
 
     // Uses the built-in Windows symbols when available.
     private Icon menuIcon(String title) {
-        String symbol = "\uE80F";
+        String symbol = "\uE8A9";
         if (title.equals("Catalog")) symbol = "\uE82D";
         if (title.equals("Borrowed books")) symbol = "\uE8AB";
         if (title.equals("Students")) symbol = "\uE716";
@@ -164,29 +247,25 @@ public class Forms {
     // Registers one page and the actions allowed for this role.
     public void addPage(String title, String... tasks) {
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 4));
-        if (tasks.length == 1) tools.setLayout(new GridLayout(1, 1));
-        if (tasks.length > 5) tools.setLayout(new GridLayout(0, 4, 8, 8));
         tools.setOpaque(false);
         for (String task : tasks) {
             JButton action = button(task, tools.getComponentCount() == 0);
             action.setBorder(new EmptyBorder(10, 12, 10, 12));
             actions.add(action);
-            tools.add(action);
+            if (task.equals("Add book")) addBookButton = action;
+            else tools.add(action);
         }
-        JButton tab = new JButton(title);
+        JButton tab = surfaceButton(title);
         tab.setIcon(menuIcon(title));
         tab.setIconTextGap(12);
         tab.setHorizontalAlignment(JButton.LEFT);
         tab.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        tab.setContentAreaFilled(false);
-        tab.setOpaque(true);
-        tab.setBorder(new EmptyBorder(12, 16, 12, 16));
-        tab.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        tab.setBorder(new EmptyBorder(10, 12, 10, 12));
         tab.addActionListener(e -> {
+            search.setText("");
             page = title;
             toolbar = tools;
             filter = "All";
-            search.setText("");
             refresh();
         });
         navigation.add(tab);
@@ -202,7 +281,7 @@ public class Forms {
         JButton home = (JButton) navigation.getComponent(0);
         home.doClick(0);
         window.pack();
-        showWindow(window, new Dimension(1180, 735), new Dimension(1080, 650));
+        showWindow(window, new Dimension(1180, 735), new Dimension(smallScreen ? 950 : 1080, 495));
     }
 
     // Keep all controls reachable when display scaling leaves a small desktop.
@@ -230,10 +309,7 @@ public class Forms {
         for (Component item : navigation.getComponents()) {
             JButton tab = (JButton) item;
             boolean active = tab.getText().equals(page);
-            Color marker = active ? new Color(223, 184, 72) : FOREST;
-            tab.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 3, 0, 0, marker), new EmptyBorder(12, 13, 12, 16)));
-            tab.setBackground(active ? new Color(36, 94, 59) : FOREST);
+            tab.setBackground(active ? new Color(49, 87, 69) : FOREST);
             tab.setForeground(active ? Color.WHITE : new Color(200, 222, 209));
         }
         content.removeAll();
@@ -243,12 +319,21 @@ public class Forms {
         if (page.equals("Dashboard")) {
             top.add(summary(), BorderLayout.CENTER);
             content.add(activity(), BorderLayout.EAST);
-        } else {
+        } else if (toolbar.getComponentCount() > 0) {
             top.add(toolbar, BorderLayout.CENTER);
         }
         content.add(top, BorderLayout.NORTH);
-        if (page.equals("Dashboard") || page.equals("Catalog")) {
-            content.add(catalog(), BorderLayout.CENTER);
+        if (page.equals("Dashboard") || page.equals("Catalog") || page.equals("Borrowed books")) {
+            JPanel pane = page.equals("Catalog") ? card() : new JPanel(new BorderLayout(0, 12));
+            if (page.equals("Catalog")) {
+                JPanel line = new JPanel(new BorderLayout());
+                line.add(entry(null, search, "Search by title, author or ISBN", null), BorderLayout.WEST);
+                line.add(filters(), BorderLayout.EAST);
+                pane.add(line, BorderLayout.NORTH);
+            }
+            pane.add(results, BorderLayout.CENTER);
+            updateResults();
+            content.add(pane, BorderLayout.CENTER);
         } else {
             content.add(records(), BorderLayout.CENTER);
         }
@@ -256,31 +341,20 @@ public class Forms {
         content.repaint();
     }
 
-    // Shows today's date and a quick catalog search.
     private JPanel heading() {
         JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        JPanel titles = new JPanel(new BorderLayout(0, 2));
-        titles.setOpaque(false);
-        titles.add(label(page, 26, INK), BorderLayout.NORTH);
-        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy"));
-        titles.add(label(today, 13, MUTED), BorderLayout.SOUTH);
+        JPanel titles = new JPanel(new BorderLayout(0, 4));
+        titles.add(label(page, 25, INK), BorderLayout.NORTH);
+        String subtitle = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy"));
+        if (page.equals("Catalog")) subtitle = "Add, update and remove books.";
+        if (page.equals("Borrowed books")) subtitle = "Books that are currently out on loan.";
+        titles.add(plain(subtitle, 14, MUTED), BorderLayout.SOUTH);
         header.add(titles, BorderLayout.CENTER);
-        if (page.equals("Dashboard") || page.equals("Catalog")) {
-            JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
-            tools.setOpaque(false);
-            search.setToolTipText("Search by title, author or ISBN. Clear the field to see all books.");
-            search.getAccessibleContext().setAccessibleName("Search the catalog");
-            search.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-            search.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(LINE), new EmptyBorder(8, 10, 8, 10)));
-            tools.add(search);
-            JButton find = button("Search", false);
-            find.addActionListener(e -> refresh());
-            tools.add(find);
-            if (page.equals("Dashboard")) tools.add(toolbar);
-            header.add(tools, BorderLayout.EAST);
-        }
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 6));
+        if (page.equals("Dashboard")) tools.add(entry(null, search, "Search books by title", null));
+        if (page.equals("Borrowed books")) tools.add(entry(null, search, "Search student or book", null));
+        if ((page.equals("Dashboard") || page.equals("Catalog")) && addBookButton != null) tools.add(addBookButton);
+        header.add(tools, BorderLayout.EAST);
         return header;
     }
 
@@ -312,45 +386,48 @@ public class Forms {
         for (Book book : books) {
             if (book.isAvailable()) available++;
         }
-        JPanel panel = card();
-        JPanel rings = new JPanel(new GridLayout(1, 3));
+        JPanel panel = new JPanel(new BorderLayout(36, 0));
+        panel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, LINE), new EmptyBorder(6, 0, 26, 0)));
+        JPanel rings = new JPanel(new GridLayout(1, 3, 10, 0));
+        rings.setPreferredSize(new Dimension(390, 122));
         rings.setOpaque(false);
         rings.add(gauge("Total library books", total, total, FOREST));
         rings.add(gauge("Available books", available, total, GREEN));
         rings.add(gauge("Borrowed books", total - available, total, AMBER));
-        panel.add(rings, BorderLayout.CENTER);
-
-        JPanel current = new JPanel(new GridLayout(4, 1, 0, 4));
-        current.setOpaque(false);
-        current.setPreferredSize(new Dimension(280, 130));
-        current.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 1, 0, 0, LINE), new EmptyBorder(0, 20, 0, 0)));
-        current.add(label("Currently borrowed", 14, MUTED));
+        panel.add(rings, BorderLayout.WEST);
+        JPanel current = new JPanel(new BorderLayout());
+        current.setBorder(new EmptyBorder(10, 0, 0, 0));
+        current.add(label("Currently borrowed", 15, INK), BorderLayout.NORTH);
+        JPanel list = new JPanel(new GridLayout(0, 1));
         ArrayList<BorrowRecord> loans = data.getLoans();
-        for (int i = loans.size() - 1; i >= 0 && current.getComponentCount() < 4; i--) {
+        for (int i = loans.size() - 1; i >= 0; i--) {
             BorrowRecord loan = loans.get(i);
-            if (loan.isOpen()) {
-                JLabel title = label(loan.getBook().getTitle(), 14, INK);
-                title.setToolTipText("Due " + loan.getDueDate());
-                current.add(title);
-            }
+            if (!loan.isOpen()) continue;
+            Student student = loan.getStudent();
+            String details = "Borrowed by " + student.getName() + " (" + student.getStudentId() + ")";
+            if (!smallScreen) details = loan.getBook().getAuthor() + ". " + details;
+            list.add(detail(loan.getBook().getTitle(), details));
         }
-        if (current.getComponentCount() == 1) current.add(new JLabel("No open loans"));
-        panel.add(current, BorderLayout.EAST);
+        if (list.getComponentCount() == 0) list.add(new JLabel("No open loans"));
+        JScrollPane borrowed = table(list);
+        borrowed.setPreferredSize(new Dimension(300, 88));
+        current.add(borrowed, BorderLayout.CENTER);
+        panel.add(current, BorderLayout.CENTER);
         return panel;
     }
 
     // Draws the original progress ring behind a readable count.
     private JPanel gauge(String caption, int count, int total, Color color) {
-        JLabel number = new JLabel(String.valueOf(count), JLabel.CENTER) {
+        JPanel ring = new JPanel(new GridBagLayout()) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D pen = (Graphics2D) g.create();
                 pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                int size = Math.min(88, Math.min(getWidth(), getHeight()) - 10);
+                int size = Math.min(82, Math.min(getWidth(), getHeight()) - 10);
                 int x = (getWidth() - size) / 2;
                 int y = (getHeight() - size) / 2;
-                pen.setStroke(new BasicStroke(8, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                pen.setStroke(new BasicStroke(6, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 pen.setColor(LINE);
                 pen.drawOval(x, y, size, size);
                 pen.setColor(color);
@@ -359,37 +436,49 @@ public class Forms {
                 super.paintComponent(g);
             }
         };
-        number.setFont(new Font("Segoe UI", Font.BOLD, 27));
-        number.setForeground(INK);
+        JPanel center = new JPanel(new BorderLayout());
+        JLabel number = label(String.valueOf(count), 22, INK);
+        number.setHorizontalAlignment(JLabel.CENTER);
+        center.setOpaque(false);
         number.getAccessibleContext().setAccessibleName(caption + " " + count);
-        JLabel name = label(caption, 13, MUTED);
+        center.add(number, BorderLayout.CENTER);
+        JLabel part = plain(color.equals(FOREST) ? "books" : "of " + total, 11, MUTED);
+        part.setHorizontalAlignment(JLabel.CENTER);
+        center.add(part, BorderLayout.SOUTH);
+        ring.add(center);
+        JLabel name = plain(caption, 13, INK);
         name.setHorizontalAlignment(JLabel.CENTER);
         JPanel gauge = new JPanel(new BorderLayout(0, 6));
         gauge.setOpaque(false);
-        gauge.add(number, BorderLayout.CENTER);
+        ring.setOpaque(false);
+        gauge.add(ring, BorderLayout.CENTER);
         gauge.add(name, BorderLayout.SOUTH);
         return gauge;
     }
 
-    // Shows the latest five loans and their return status.
+    private JPanel detail(String title, String subtitle) {
+        JPanel item = new JPanel(new BorderLayout(0, 2));
+        item.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, LINE), new EmptyBorder(9, 0, 9, 0)));
+        JLabel event = label(title, 13, INK);
+        event.setToolTipText(title);
+        JLabel info = plain(subtitle, 13, MUTED);
+        info.setToolTipText(subtitle);
+        item.add(event, BorderLayout.NORTH);
+        item.add(info, BorderLayout.SOUTH);
+        item.setPreferredSize(new Dimension(1, 62));
+        return item;
+    }
+
     private JPanel activity() {
-        JPanel panel = card();
-        panel.setPreferredSize(new Dimension(280, 0));
-        panel.add(label("Recent loans", 17, INK), BorderLayout.NORTH);
-        Box list = Box.createVerticalBox();
-        ArrayList<BorrowRecord> loans = data.getLoans();
-        for (int i = loans.size() - 1; i >= 0 && i >= loans.size() - 5; i--) {
-            BorrowRecord loan = loans.get(i);
-            boolean returned = loan.getReturnDate() != null;
-            String event = returned ? "Returned" : "Borrowed";
-            LocalDate date = returned ? loan.getReturnDate() : loan.getBorrowDate();
-            list.add(label(event + "   /   " + date, 12, returned ? GREEN : MUTED));
-            list.add(label(loan.getBook().getTitle(), 14, INK));
-            if (loan.hasHold()) list.add(label("Clearance blocked", 12, AMBER));
-            list.add(Box.createVerticalStrut(18));
+        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        panel.setPreferredSize(new Dimension(smallScreen ? 188 : 253, 0));
+        panel.add(label("Recent activity", 18, INK), BorderLayout.NORTH);
+        JPanel list = new JPanel(new GridLayout(0, 1));
+        for (String[] event : data.getActivity()) {
+            list.add(detail(event[0], event[1]));
         }
-        if (loans.isEmpty()) list.add(new JLabel("No activity yet."));
-        panel.add(scroll(list), BorderLayout.CENTER);
+        panel.add(table(list), BorderLayout.CENTER);
         return panel;
     }
 
@@ -427,40 +516,168 @@ public class Forms {
         return scroll(body);
     }
 
-    // Filters the current catalog by search text and availability.
-    private JPanel catalog() {
-        JPanel panel = card();
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        String title = page.equals("Dashboard") ? "Catalog" : "Book list";
-        header.add(label(title, 17, INK), BorderLayout.WEST);
-        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        tabs.setOpaque(false);
-        for (String name : new String[]{"All", "Available", "Borrowed"}) {
-            JButton tab = button(name, filter.equals(name));
-            tab.setBorder(new EmptyBorder(6, 12, 6, 12));
-            tab.addActionListener(e -> {
-                filter = name;
-                refresh();
-            });
-            tabs.add(tab);
+    private JPanel filters() {
+        int available = 0;
+        ArrayList<Book> books = data.getBooks();
+        for (Book book : books) {
+            if (book.isAvailable()) available++;
         }
-        header.add(tabs, BorderLayout.EAST);
-        panel.add(header, BorderLayout.NORTH);
+        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        tabs.add(filterButton("All", books.size()));
+        tabs.add(filterButton("Available", available));
+        tabs.add(filterButton("Borrowed", books.size() - available));
+        return tabs;
+    }
 
+    private JButton filterButton(String name, int count) {
+        boolean active = filter.equals(name);
+        Color edge = page.equals("Catalog") && !active ? LINE : null;
+        JButton tab = surfaceButton(name + " (" + count + ")", 38, edge);
+        tab.setForeground(active ? INK : MUTED);
+        if (page.equals("Dashboard")) {
+            tab.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 2, 0, active ? GREEN : Color.WHITE),
+                    new EmptyBorder(5, 6, 6, 6)));
+        } else {
+            if (active) {
+                tab.setBackground(GREEN);
+                tab.setForeground(Color.WHITE);
+            }
+            tab.setBorder(new EmptyBorder(10, 15, 10, 15));
+        }
+        tab.addActionListener(e -> {
+            filter = name;
+            refresh();
+        });
+        return tab;
+    }
+
+    // Keep the search field in place while its results change.
+    private void updateResults() {
+        results.removeAll();
+        if (page.equals("Borrowed books")) borrowedBooks();
+        else catalog();
+        results.revalidate();
+        results.repaint();
+    }
+
+    private void catalog() {
+        boolean compact = page.equals("Dashboard");
+        if (compact) {
+            JPanel header = new JPanel(new BorderLayout());
+            header.add(label("Catalog", 18, INK), BorderLayout.WEST);
+            header.add(filters(), BorderLayout.EAST);
+            results.add(header, BorderLayout.NORTH);
+        }
         JPanel rows = new JPanel(new GridLayout(0, 1));
-        row(rows, true, "TITLE", "AUTHOR", "ISBN", "STATUS");
+        int[] widths = compact ? new int[]{116, 100, 55, 90, 110} : new int[]{168, 154, 70, 105, 155};
+        listRow(rows, widths, true, "TITLE", "AUTHOR", "ISBN", "STATUS", "ACTIONS");
         String term = search.getText().trim();
         ArrayList<Book> books = term.isEmpty() ? data.getBooks() : data.search(term, null);
         for (Book book : books) {
             String status = book.isAvailable() ? "Available" : "Borrowed";
-            if (filter.equals("All") || filter.equals(status)) {
-                row(rows, false, book.getTitle(), book.getAuthor(), book.getIsbn(), status);
+            if (!filter.equals("All") && !filter.equals(status)) continue;
+            JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+            actions.add(bookAction(book, "Edit", compact));
+            actions.add(bookAction(book, "Remove", compact));
+            JLabel state = label(compact ? "\u25cf  " + status : status, 12, book.isAvailable() ? GREEN : AMBER);
+            if (!compact) {
+                state.setOpaque(true);
+                state.setBackground(book.isAvailable() ? MINT : new Color(254, 238, 216));
+                state.setBorder(new EmptyBorder(3, 9, 3, 9));
             }
+            listRow(rows, widths, false, book.getTitle(), book.getAuthor(), book.getIsbn(), state, actions);
         }
-        if (rows.getComponentCount() == 1) row(rows, false, "No matching books.");
-        panel.add(table(rows), BorderLayout.CENTER);
-        return panel;
+        int shown = rows.getComponentCount() - 1;
+        if (shown == 0) rows.add(new JLabel("No matching books."));
+        results.add(table(rows), BorderLayout.CENTER);
+        if (!compact) {
+            JPanel footer = new JPanel(new BorderLayout());
+            footer.add(new JLabel("Showing " + shown + " of " + data.getBooks().size() + " books"), BorderLayout.WEST);
+            footer.add(new JLabel("A book can be removed once its loan is closed."), BorderLayout.EAST);
+            results.add(footer, BorderLayout.SOUTH);
+        }
+    }
+
+    private JButton bookAction(Book book, String action, boolean compact) {
+        boolean remove = action.equals("Remove");
+        Color color = remove ? new Color(184, 53, 53) : GREEN;
+        boolean enabled = !remove || book.isAvailable();
+        Color edge = enabled ? color : LINE;
+        JButton button = surfaceButton(action, 10, compact ? null : edge);
+        button.setForeground(color);
+        button.setEnabled(enabled);
+        button.getAccessibleContext().setAccessibleName(action + " " + book.getTitle());
+        button.setBorder(compact ? new EmptyBorder(6, 2, 6, 2) : new EmptyBorder(8, 12, 8, 12));
+        button.addActionListener(e -> {
+            try {
+                changeBook(book, remove);
+            } catch (IllegalArgumentException error) {
+                message(error.getMessage());
+            }
+            refresh();
+        });
+        return button;
+    }
+
+    private void listRow(JPanel rows, int[] widths, boolean heading, Object... values) {
+        JPanel line = new JPanel(new GridBagLayout());
+        line.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, LINE));
+        GridBagConstraints cell = new GridBagConstraints();
+        cell.fill = GridBagConstraints.HORIZONTAL;
+        for (int i = 0; i < values.length; i++) {
+            JPanel box = new JPanel(new BorderLayout());
+            cell.weightx = i < 2 ? 1 : 0;
+            box.setPreferredSize(new Dimension(widths[i], page.equals("Dashboard") ? 52 : 46));
+            if (values[i] instanceof JComponent) {
+                JPanel centered = new JPanel(new GridBagLayout());
+                centered.add((JComponent) values[i]);
+                box.add(centered, BorderLayout.WEST);
+            } else {
+                String text = values[i].toString();
+                JLabel value = label(text, heading ? 11 : 13, heading ? MUTED : INK);
+                if (!heading && i > 0) value.setFont(value.getFont().deriveFont(Font.PLAIN));
+                value.setToolTipText(text);
+                value.setBorder(new EmptyBorder(0, 2, 0, 7));
+                box.add(value, BorderLayout.CENTER);
+            }
+            line.add(box, cell);
+        }
+        rows.add(line);
+    }
+
+    private void borrowedBooks() {
+        JPanel rows = new JPanel(new GridLayout(0, 1));
+        boolean librarian = staff instanceof Librarian;
+        int[] widths = {123, 94, 164, 106, 80, librarian ? 134 : 90};
+        listRow(rows, widths, true, "STUDENT NAME", "STUDENT ID", "BORROWED BOOK TITLE", "DATE", "TIME",
+                librarian ? "STATUS / DUE" : "STATUS");
+        String term = search.getText().trim().toLowerCase();
+        int total = 0;
+        DateTimeFormatter date = DateTimeFormatter.ofPattern("MMM d, yyyy");
+        DateTimeFormatter time = DateTimeFormatter.ofPattern("h:mm a");
+        for (BorrowRecord loan : data.getLoans()) {
+            if (!loan.isOpen()) continue;
+            total++;
+            Student student = loan.getStudent();
+            Book book = loan.getBook();
+            String keywords = student.getName() + " " + student.getStudentId() + " " + book.getTitle() + " " + book.getIsbn();
+            if (!keywords.toLowerCase().contains(term)) continue;
+            String issued = loan.getBorrowTime() == null ? "\u2014" : loan.getBorrowTime().format(time);
+            String status = loan.isOverdue() ? "Overdue" : "Borrowed";
+            if (loan.getReturnDate() != null) status = "Returned";
+            JLabel details = plain(status, 13, loan.isOverdue() ? AMBER : INK);
+            details.setToolTipText("Due " + loan.getDueDate() + " | ISBN " + book.getIsbn());
+            if (librarian) {
+                details.setText(status + " / " + loan.getDueDate().format(DateTimeFormatter.ofPattern("MMM d")));
+            }
+            listRow(rows, widths, false, student.getName(), student.getStudentId(), book.getTitle(),
+                    loan.getBorrowDate().format(date), issued, details);
+        }
+        int shown = rows.getComponentCount() - 1;
+        if (shown == 0) rows.add(new JLabel("No matching loans."));
+        results.add(table(rows), BorderLayout.CENTER);
+        results.add(new JLabel("Showing " + shown + " of " + total + " borrowed books"), BorderLayout.SOUTH);
     }
 
     // Displays the records for the selected staff task.
@@ -490,17 +707,13 @@ public class Forms {
         return panel;
     }
 
-    // Shows outstanding loans or service progress for active holds.
     private void loanRows(JPanel rows) {
-        boolean clearance = page.equals("Clearance");
-        row(rows, true, "ISBN", "TITLE", "STUDENT ID", "DUE DATE", clearance ? "SERVICE" : "STATUS");
+        row(rows, true, "ISBN", "TITLE", "STUDENT ID", "DUE DATE", "SERVICE");
         for (BorrowRecord loan : data.getLoans()) {
-            if (!loan.isOpen() || (clearance && !loan.hasHold())) continue;
-            String status = loan.isOverdue() ? "Overdue" : "Borrowed";
-            if (loan.getReturnDate() != null) status = "Returned";
-            if (clearance) status = loan.serviceProgress();
-            row(rows, false, loan.getBook().getIsbn(), loan.getBook().getTitle(),
-                    loan.getStudent().getStudentId(), loan.getDueDate().toString(), status);
+            if (loan.hasHold()) {
+                row(rows, false, loan.getBook().getIsbn(), loan.getBook().getTitle(),
+                        loan.getStudent().getStudentId(), loan.getDueDate().toString(), loan.serviceProgress());
+            }
         }
     }
 
@@ -601,30 +814,37 @@ public class Forms {
         message("Successful Save\n" + result);
     }
 
-    // Collects the details for a catalog change.
-    public void editCatalog(User staff, LibraryData data, String action) {
-        String[] values;
-        if (action.equals("Remove book")) {
-            values = input(action, "ISBN");
-        } else if (action.equals("Edit title")) {
-            values = input(action, "ISBN", "Title");
+    public void addBook() {
+        String[] fields = input("Add book", "ISBN", "Title", "Author");
+        if (fields == null) return;
+        if (staff instanceof Admin) ((Admin) staff).addBook(data, fields[0], fields[1], fields[2]);
+        else ((Librarian) staff).addBook(data, fields[0], fields[1], fields[2]);
+        saved(fields[1]);
+    }
+
+    private void changeBook(Book book, boolean remove) {
+        String isbn = book.getIsbn();
+        if (remove) {
+            int answer = dialog("Remove book", "Remove " + book.getTitle() + " (" + isbn + ")?", 1, "Remove", "Cancel");
+            if (answer != 0) return;
+            if (staff instanceof Admin) ((Admin) staff).removeBook(data, isbn);
+            else ((Librarian) staff).removeBook(data, isbn);
         } else {
-            values = input(action, "ISBN", "Title", "Author");
+            JTextField title = new JTextField(book.getTitle(), 24);
+            JTextField author = new JTextField(book.getAuthor(), 24);
+            JPanel form = new JPanel(new GridLayout(2, 1, 0, 12));
+            form.add(field("Title", title));
+            form.add(field("Author", author));
+            while (true) {
+                if (dialog("Edit book - " + isbn, form, 0, "Save", "Cancel") != 0) return;
+                if (!title.getText().trim().isEmpty() && !author.getText().trim().isEmpty()) break;
+                message("Title and author are required.");
+            }
+            String writer = author.getText().trim();
+            if (writer.equals(book.getAuthor())) writer = null;
+            if (staff instanceof Admin) ((Admin) staff).updateBook(data, isbn, title.getText(), writer);
+            else ((Librarian) staff).updateBook(data, isbn, title.getText(), writer);
         }
-        if (values == null) return;
-        String isbn = values[0];
-        String author = values.length == 3 ? values[2] : null;
-        if (staff instanceof Admin) {
-            Admin admin = (Admin) staff;
-            if (action.equals("Remove book")) admin.removeBook(data, isbn);
-            else if (action.equals("Add book")) admin.addBook(data, isbn, values[1], author);
-            else admin.updateBook(data, isbn, values[1], author);
-        } else {
-            Librarian lib = (Librarian) staff;
-            if (action.equals("Remove book")) lib.removeBook(data, isbn);
-            else if (action.equals("Add book")) lib.addBook(data, isbn, values[1], author);
-            else lib.updateBook(data, isbn, values[1], author);
-        }
-        saved(isbn);
+        saved(book.getTitle());
     }
 }

@@ -50,6 +50,7 @@ public class LMSTest {
         Admin admin = (Admin) data.authenticate("admin", "admin123");
         Librarian lib = (Librarian) data.authenticate("lib", "lib123");
         check(admin.getRole().equals("Admin") && lib.getRole().equals("Librarian"), "Roles");
+        check(data.getLoans().get(0).getBorrowTime() == null, "Backdated loan has no invented time");
         check(admin.displayInfo().contains("University Librarian") && lib.displayInfo().contains("E001"), "Staff");
         check(data.authenticate("lib", "wrong") == null && data.authenticate(bob, "123") == null, "Login refused");
         lib.logout();
@@ -69,6 +70,8 @@ public class LMSTest {
         lib.updateBook(data, "200", "Java Basics", null);
         check(lib.searchBook(data, "Basics", "Lee").size() == 1, "Title edit and combined search");
         admin.updateBook(data, "200", "Java Lab", "Diaz");
+        check(data.getActivity().size() == 5 && data.getActivity().get(0)[0].equals("Updated Java Lab"),
+                "Recent activity shows latest five events in reverse order");
         check(lib.searchBook(data, "Diaz").size() == 1, "Full edit and keyword search");
         lib.removeBook(data, "200");
         lib.addBook(data, "201", "Demo", "Test");
@@ -87,7 +90,7 @@ public class LMSTest {
         }
         lib.processReturn(data, "101", today, "Good", "", 0);
         check(!loan.isOpen() && loan.getBook().isAvailable(), "Normal return");
-        lib.issueBook(data, bob, "101", today);
+        check(lib.issueBook(data, bob, "101", today).getBorrowTime() != null, "Record today's checkout time");
         BorrowRecord damaged = lib.processReturn(data, "101", today, "Damaged", "Torn page", 45.50);
         check(!damaged.getFee().isPaid() && damaged.isOpen(), "Pending damage payment");
         lib.collectDamageFee(data, "101");

@@ -8,6 +8,7 @@ public final class LibraryData {
     private final ArrayList<Student> students = new ArrayList<>();
     private final ArrayList<Book> books = new ArrayList<>();
     private final ArrayList<BorrowRecord> borrowRecords = new ArrayList<>();
+    private final ArrayList<String[]> activity = new ArrayList<>();
     private BorrowingPolicy policy = new BorrowingPolicy(7, 3, 2);
     private String backup;
     private int nextUser = 2;
@@ -23,6 +24,18 @@ public final class LibraryData {
         addBook("103", "Pride and Prejudice", "Jane Austen");
         addBook("108", "Clean Code", "Robert C. Martin");
         issueBook(carlo, "261-00001", "108", LocalDate.now().minusDays(9));
+    }
+
+    // Keep only the five most recent events for this session.
+    private void recordActivity(String event, String detail) {
+        activity.add(0, new String[]{event, detail});
+        if (activity.size() > 5) activity.remove(5);
+    }
+
+    public ArrayList<String[]> getActivity() {
+        ArrayList<String[]> events = new ArrayList<>();
+        for (String[] event : activity) events.add(event.clone());
+        return events;
     }
 
     // Supplies the catalog without allowing the screen to remove entries.
@@ -152,6 +165,7 @@ public final class LibraryData {
         }
         Book b = new Book(isbn.trim(), title.trim(), author.trim());
         books.add(0, b);
+        recordActivity("Added " + b.getTitle(), "ISBN " + b.getIsbn());
     }
 
     // Edits a catalog entry by ISBN.
@@ -163,6 +177,7 @@ public final class LibraryData {
         } else {
             book.updateDetails(title, author);
         }
+        recordActivity("Updated " + book.getTitle(), "ISBN " + book.getIsbn());
     }
 
     // Removes an available book.
@@ -171,6 +186,7 @@ public final class LibraryData {
         if (book == null) throw new IllegalArgumentException("ISBN not found.");
         if (!book.isAvailable()) throw new IllegalArgumentException("Cannot remove a borrowed book.");
         books.remove(book);
+        recordActivity("Removed " + book.getTitle(), "ISBN " + book.getIsbn());
     }
 
     // Matches books by keyword or by title and author.
@@ -263,6 +279,7 @@ public final class LibraryData {
         LocalDate due = date.plusDays(policy.getLoanDays());
         BorrowRecord loan = new BorrowRecord(student, book, staff, date, due);
         borrowRecords.add(loan);
+        recordActivity(student.getName() + " borrowed " + book.getTitle(), "Student " + student.getStudentId());
         trackOverdue();
         return loan;
     }
@@ -317,6 +334,8 @@ public final class LibraryData {
         BorrowRecord loan = openLoan(isbn);
         String feeId = "F" + (borrowRecords.indexOf(loan) + 1);
         loan.markReturned(date, condition, notes, amount, feeId);
+        recordActivity(loan.getStudent().getName() + " returned " + loan.getBook().getTitle(),
+                "Student " + loan.getStudent().getStudentId());
         return loan;
     }
 
