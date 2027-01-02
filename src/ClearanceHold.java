@@ -27,18 +27,23 @@ public final class ClearanceHold {
     }
 
     // Sets the required hours.
-    public void setRequiredHours(int requiredHours) {
-        if (requiredHours < 1 || !sessions.isEmpty()) {
-            throw new IllegalArgumentException("Assign positive hours before the first session.");
+    public void setRequiredHours(int requiredHours, BorrowingPolicy policy) {
+        if (!sessions.isEmpty()) {
+            throw new IllegalArgumentException("Assign hours before the first session.");
+        }
+        int minimum = policy.getServiceHoursPerDay();
+        if (requiredHours < minimum) {
+            throw new IllegalArgumentException("Assign at least " + minimum + " hours to cover one service day.");
         }
         this.requiredHours = requiredHours;
     }
 
     // Checks the daily limit and records verified hours.
-    public void addSession(LocalDate date, int hours, int minimum, Librarian staff) {
+    public void addSession(LocalDate date, int hours, BorrowingPolicy policy, Librarian staff) {
         if (requiredHours == 0) {
             throw new IllegalArgumentException("Assign service hours first.");
         }
+        int minimum = policy.getServiceHoursPerDay();
         if (hours < minimum || hours > 24) {
             throw new IllegalArgumentException("Log between " + minimum + " and 24 hours per session.");
         }

@@ -66,6 +66,7 @@ public class LMSTest {
         lib.registerStudent(data, "S1", "Test", "BSCS", "1");
         lib.updateStudent(data, "S1", "Ana", "BSIT", "2");
         check(lib.searchStudent(data, "S1").contains("BSIT 2"), "Student registration and edit");
+        check(data.studentRecord("S1").getRegisteredBy() == lib, "Student retains the registering librarian");
         admin.addBook(data, "200", "Java", "Lee");
         lib.updateBook(data, "200", "Java Basics", null);
         check(lib.searchBook(data, "Basics", "Lee").size() == 1, "Title edit and combined search");
@@ -79,6 +80,7 @@ public class LMSTest {
         check(data.findByIsbn("200") == null && data.findByIsbn("201") == null, "Catalog removal");
 
         admin.setBorrowingRules(data, 5, 1, 3);
+        check(data.getPolicy().getSetBy() == admin, "Borrowing rules retain the admin");
         BorrowRecord loan = lib.issueBook(data, bob, "101", today.minusDays(5));
         check(loan.getDueDate().equals(today) && !loan.isOverdue(), "Due today");
         check(lib.checkAvailability(data, "101").equals("Book is not available"), "Unavailable");
@@ -98,6 +100,12 @@ public class LMSTest {
 
         check(lib.trackOverdue(data).contains("108"), "Overdue found");
         check(lib.blockClearance(data, "108").contains("Blocked"), "Hold applied");
+        try {
+            lib.assignServiceHours(data, "108", 6);
+            check(false, "Assigned service before return");
+        } catch (IllegalArgumentException error) {
+            check(data.openLoan("108").serviceProgress().equals("Return book"), "Return required before service");
+        }
         try {
             lib.issueBook(data, juan, "101", today);
             check(false, "Blocked student borrowed");
@@ -127,12 +135,21 @@ public class LMSTest {
         check(lib.viewLoans(data, juan).contains("Clearance Clear"), "Clearance restored");
         check(lib.issueBook(data, juan, "108", today.minusDays(6)).hasHold(), "New overdue loan");
         BorrowRecord both = lib.processReturn(data, "108", today, "Damaged", "Spine", 10);
+        try {
+            lib.assignServiceHours(data, "108", 3);
+            check(false, "Assigned service before payment");
+        } catch (IllegalArgumentException error) {
+            check(both.serviceProgress().equals("Collect fee") && !both.getBook().isAvailable(),
+                    "Damage fee required before service");
+        }
         lib.collectDamageFee(data, "108");
         check(both.isOpen() && both.hasHold(), "Paid damage with hold");
         lib.assignServiceHours(data, "108", 3);
         lib.logServiceHours(data, "108", today, 3);
         check(!both.isOpen(), "New hold has its own service dates");
         String backup = admin.backupData(data);
+        check(backup.contains("Registered by Carlo Reyes") && backup.contains("Set by Alice Garcia"),
+                "Backup identifies registration and policy staff");
         check(backup.contains("Torn page") && backup.contains("verified by Carlo")
                 && backup.contains(String.format("%.2f", 55.50)) && !backup.contains("admin123"), "In-memory backup");
         System.out.println(passed + " checks passed.");
@@ -140,10 +157,11 @@ public class LMSTest {
 
     private static void checkDailyHours() {
         LibraryData data = new LibraryData();
+        Admin admin = (Admin) data.authenticate("admin", "admin123");
         Librarian lib = (Librarian) data.authenticate("lib", "lib123");
         BorrowingPolicy policy = data.getPolicy();
         try {
-            policy.updatePolicy(8, 4, 25);
+            admin.setBorrowingRules(data, 8, 4, 25);
             throw new AssertionError("Accepted a 25-hour daily minimum");
         } catch (IllegalArgumentException expected) {
             check(policy.getLoanDays() == 7 && policy.getMaxBooks() == 3
@@ -151,6 +169,12 @@ public class LMSTest {
         }
         LocalDate today = LocalDate.now();
         BorrowRecord loan = lib.processReturn(data, "108", today, "Good", "", 0);
+        try {
+            lib.assignServiceHours(data, "108", 1);
+            check(false, "Assigned less than one service day");
+        } catch (IllegalArgumentException expected) {
+            check(loan.serviceProgress().equals("Assign hours"), "Reject a one-hour assignment");
+        }
         lib.assignServiceHours(data, "108", 24);
         try {
             lib.logServiceHours(data, "108", today, 25);
@@ -158,7 +182,13 @@ public class LMSTest {
         } catch (IllegalArgumentException expected) {
             check(loan.hasHold() && loan.serviceProgress().equals("0/24 hours"), "Invalid session preserves hold");
         }
-        policy.updatePolicy(7, 3, 24);
+        admin.setBorrowingRules(data, 7, 3, 24);
+        try {
+            lib.logServiceHours(data, "108", today, 2);
+            check(false, "Ignored the current daily minimum");
+        } catch (IllegalArgumentException expected) {
+            check(loan.serviceProgress().equals("0/24 hours"), "Use the updated minimum without recording a session");
+        }
         lib.logServiceHours(data, "108", today, 24);
         check(!loan.isOpen(), "A 24-hour session can complete a hold");
     }

@@ -59,6 +59,6 @@ public class Admin extends User {
 
     // Changes the shared borrowing policy.
     public void setBorrowingRules(LibraryData data, int loanDays, int maxBooks, int serviceHoursPerDay) {
-        data.getPolicy().updatePolicy(loanDays, maxBooks, serviceHoursPerDay);
+        data.getPolicy().updatePolicy(this, loanDays, maxBooks, serviceHoursPerDay);
     }
 }

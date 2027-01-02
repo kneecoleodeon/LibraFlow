@@ -4,9 +4,12 @@ public final class Student {
     private String name;
     private String course;
     private String yearLevel;
+    private final Librarian registeredBy;
 
     // Initializes Student.
-    public Student(String studentId, String name, String course, String yearLevel) {
+    public Student(String studentId, String name, String course, String yearLevel, Librarian registeredBy) {
+        if (registeredBy == null) throw new IllegalArgumentException("A librarian must register the student.");
+        this.registeredBy = registeredBy;
         this.studentId = studentId;
         update(name, course, yearLevel);
     }
@@ -32,6 +35,8 @@ public final class Student {
 
     // Returns the student's year level.
     public String getYearLevel() { return yearLevel; }
+
+    public Librarian getRegisteredBy() { return registeredBy; }
 
     // Shows identifying details.
     public String displayInfo() {

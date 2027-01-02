@@ -43,7 +43,7 @@ public class Librarian extends User {
 
     // Adds a new student record.
     public void registerStudent(LibraryData data, String id, String name, String course, String year) {
-        data.registerStudent(id, name, course, year);
+        data.registerStudent(this, id, name, course, year);
     }
 
     // Shows a student record.
@@ -116,13 +116,13 @@ public class Librarian extends User {
 
     // Sets the hours required for this hold.
     public void assignServiceHours(LibraryData data, String isbn, int hours) {
-        data.openLoan(isbn).assignServiceHours(hours);
+        data.openLoan(isbn).assignServiceHours(hours, data.getPolicy());
     }
 
     // Records a verified session and checks clearance.
     public String logServiceHours(LibraryData data, String isbn, LocalDate date, int hours) {
         BorrowRecord loan = data.openLoan(isbn);
-        loan.logServiceHours(date, hours, data.getPolicy().getServiceHoursPerDay(), this);
+        loan.logServiceHours(date, hours, data.getPolicy(), this);
         return loan.summary();
     }
 

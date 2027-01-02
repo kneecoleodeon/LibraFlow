@@ -48,6 +48,7 @@ LibraFlow/
 │   ├── ServiceSession.java
 │   └── DamageFee.java
 ├── test/
+│   ├── CatalogDisplayTest.java
 │   └── LMSTest.java
 ├── assets/
 │   └── csu_logo.png
@@ -76,8 +77,9 @@ To run the checks with a JDK on PATH, use PowerShell from the project root.
 
 ```powershell
 .\run.ps1 -CompileOnly
-javac -cp bin -d bin-test test\LMSTest.java
-java -cp "bin-test;bin" LMSTest
+javac -encoding UTF-8 -cp bin -d bin-test test\LMSTest.java test\CatalogDisplayTest.java
+java -cp "bin;bin-test" LMSTest
+java -cp "bin;bin-test" CatalogDisplayTest
 java -cp bin Main
 ```
 
@@ -89,9 +91,9 @@ java -cp bin Main
 4. Choose Process return, find loan 101 and review the borrower. Select Inspect book condition, then Good. Save today's return date. Check availability and loan history. Cancel at any step before Save to leave the return unrecorded.
 5. Issue 103 (Pride and Prejudice) to S1. Use the Inspect book condition shortcut to look up 103 and go straight to inspection. Choose Damaged. Enter today's date, Torn page and 50, then Save. After collecting the money, type PAID and Save. If you cancel payment, use Collect damage fee to find and settle the unpaid charge.
 6. Use Track overdue. Juan Dela Cruz (261-00001) has 108 (Clean Code), borrowed nine days ago. Try issuing 101 to Juan. Clearance blocks borrowing. Return 108 as Good with yesterday's date. In Clearance, use student ID 261-00001 to assign 4 hours and log 2 hours for yesterday. Check that Students shows Blocked and 2/4 hours. Try the same date again and try early unblocking. Both should fail. Log 2 hours today. Check that 108 is available and Students shows Juan as Clear.
-7. Log out and use admin / admin123. Generate a report, try changing the minimum to 1, and back up data. The summary includes loan history, sessions and paid fees. Passwords are excluded. Exiting the program clears all changes and the backup.
+7. Log out and use admin / admin123. Generate a report, try changing the minimum to 1, and back up data. The backup identifies the librarian who registered each student and the admin who set the borrowing rules. It includes loan history, sessions and fees. Passwords are excluded. Exiting the program clears all changes and the backup.
 
-Bob (251-00001) is the second sample student. Initial limits are 7 days, 3 open loans and a minimum of 2 hours per session. The librarian assigns total service hours. A returned book awaiting service or payment counts as borrowed until closure. Only unreturned books past their due dates count as overdue. No late fee is charged.
+Bob (251-00001) is the second sample student. Initial limits are 7 days, 3 open loans and a minimum of 2 hours per service day. The librarian assigns at least one day's minimum and verifies one session per date for each hold. A returned book awaiting service or payment counts as borrowed until closure. Only unreturned books past their due dates count as overdue. No late fee is charged.
 
 ## Buttons and storage
 

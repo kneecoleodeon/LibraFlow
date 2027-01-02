@@ -3,10 +3,11 @@ public final class BorrowingPolicy {
     private int loanDays;
     private int maxBooks;
     private int serviceHoursPerDay;
+    private Admin setBy;
 
     // Initializes BorrowingPolicy.
-    public BorrowingPolicy(int loanDays, int maxBooks, int serviceHoursPerDay) {
-        updatePolicy(loanDays, maxBooks, serviceHoursPerDay);
+    public BorrowingPolicy(Admin admin, int loanDays, int maxBooks, int serviceHoursPerDay) {
+        updatePolicy(admin, loanDays, maxBooks, serviceHoursPerDay);
     }
 
     // Returns the loan days.
@@ -18,11 +19,15 @@ public final class BorrowingPolicy {
     // Returns the service hours per day.
     public int getServiceHoursPerDay() { return serviceHoursPerDay; }
 
+    public Admin getSetBy() { return setBy; }
+
     // Validates all limits before changing the rules.
-    public void updatePolicy(int loanDays, int maxBooks, int serviceHoursPerDay) {
+    public void updatePolicy(Admin admin, int loanDays, int maxBooks, int serviceHoursPerDay) {
+        if (admin == null) throw new IllegalArgumentException("An admin must set the borrowing rules.");
         if (loanDays < 1 || maxBooks < 1 || serviceHoursPerDay < 2 || serviceHoursPerDay > 24) {
             throw new IllegalArgumentException("Use positive loan days and book limit, and 2 to 24 hours per day.");
         }
+        this.setBy = admin;
         this.loanDays = loanDays;
         this.maxBooks = maxBooks;
         this.serviceHoursPerDay = serviceHoursPerDay;

@@ -9,17 +9,19 @@ public final class LibraryData {
     private final ArrayList<Book> books = new ArrayList<>();
     private final ArrayList<BorrowRecord> borrowRecords = new ArrayList<>();
     private final ArrayList<String[]> activity = new ArrayList<>();
-    private BorrowingPolicy policy = new BorrowingPolicy(7, 3, 2);
+    private final BorrowingPolicy policy;
     private String backup;
     private int nextUser = 2;
 
     // Initializes LibraryData.
     public LibraryData() {
-        admins.add(new Admin("A001", "Alice Garcia", "admin", "admin123", "University Librarian"));
+        Admin alice = new Admin("A001", "Alice Garcia", "admin", "admin123", "University Librarian");
+        admins.add(alice);
+        policy = new BorrowingPolicy(alice, 7, 3, 2);
         Librarian carlo = new Librarian("L001", "Carlo Reyes", "lib", "lib123", "E001");
         librarians.add(carlo);
-        registerStudent("251-00001", "Bob", "BSCS", "2");
-        registerStudent("261-00001", "Juan Dela Cruz", "BSCS", "1");
+        carlo.registerStudent(this, "251-00001", "Bob", "BSCS", "2");
+        carlo.registerStudent(this, "261-00001", "Juan Dela Cruz", "BSCS", "1");
         addBook("101", "Noli Me Tangere", "Jose Rizal");
         addBook("103", "Pride and Prejudice", "Jane Austen");
         addBook("108", "Clean Code", "Robert C. Martin");
@@ -225,10 +227,10 @@ public final class LibraryData {
     }
 
     // Adds a new student record.
-    public void registerStudent(String id, String name, String course, String year) {
+    public void registerStudent(Librarian staff, String id, String name, String course, String year) {
         checkId(id);
         if (findStudent(id) != null) throw new IllegalArgumentException("Student ID already registered.");
-        students.add(new Student(id.trim(), name, course, year));
+        students.add(new Student(id.trim(), name, course, year, staff));
     }
 
     // A student can have a separate hold on each overdue loan.
@@ -380,10 +382,12 @@ public final class LibraryData {
 
     // Builds a text backup in memory.
     public String backupData() {
-        backup = generateReport() + "\n" + policy + "\n";
+        backup = generateReport() + "\n" + policy + " | Set by " + policy.getSetBy().displayInfo() + "\n";
         for (Admin admin : admins) backup += admin.displayInfo() + " " + admin.getUsername() + "\n";
         backup += staffList();
-        for (Student student : students) backup += student.displayInfo() + "\n";
+        for (Student student : students) {
+            backup += student.displayInfo() + " | Registered by " + student.getRegisteredBy().displayInfo() + "\n";
+        }
         for (Book book : books) backup += book + "\n";
         for (BorrowRecord loan : borrowRecords) backup += loan.summary() + "\n";
         return backup;

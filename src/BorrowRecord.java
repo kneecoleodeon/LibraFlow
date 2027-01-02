@@ -141,18 +141,18 @@ public class BorrowRecord {
     }
 
     // Sets the hours required for this hold.
-    public void assignServiceHours(int hours) {
+    public void assignServiceHours(int hours, BorrowingPolicy policy) {
         checkService();
-        hold.setRequiredHours(hours);
+        hold.setRequiredHours(hours, policy);
     }
 
     // Records a verified session and checks clearance.
-    public void logServiceHours(LocalDate date, int hours, int minimum, Librarian staff) {
+    public void logServiceHours(LocalDate date, int hours, BorrowingPolicy policy, Librarian staff) {
         checkService();
         if (date == null || date.isBefore(returnDate) || date.isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("Service date must be between return and today.");
         }
-        hold.addSession(date, hours, minimum, staff);
+        hold.addSession(date, hours, policy, staff);
         if (hold.canUnblock()) {
             unblockClearance();
         }
