@@ -2,6 +2,7 @@ import java.awt.*;
 import java.awt.event.FocusEvent;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -379,7 +380,10 @@ public class Forms {
         tools.setOpaque(false);
         for (String task : tasks) {
             JButton action = button(task, tools.getComponentCount() == 0);
-            action.setBorder(new EmptyBorder(10, 12, 10, 12));
+            int padding = title.equals("Borrowed books") ? 10 : 12;
+            action.setBorder(new EmptyBorder(10, padding, 10, padding));
+            if (task.equals("Issue book")) action.setIcon(icon("\uE710", Color.WHITE));
+            if (task.equals("Process return")) action.setIcon(icon("\uE7A7", GREEN));
             actions.add(action);
             if (task.equals("Add book")) addBookButton = action;
             else tools.add(action);
@@ -448,7 +452,7 @@ public class Forms {
         }
         content.add(top, BorderLayout.NORTH);
         if (page.equals("Dashboard") || page.equals("Catalog") || page.equals("Borrowed books")) {
-            JPanel pane = page.equals("Catalog") ? card() : new JPanel(new BorderLayout(0, 12));
+            JPanel pane = page.equals("Dashboard") ? new JPanel(new BorderLayout(0, 12)) : card();
             if (page.equals("Catalog")) {
                 JPanel line = new JPanel(new BorderLayout());
                 line.add(entry(null, search, "Search by title, author or ISBN", null), BorderLayout.WEST);
@@ -471,12 +475,12 @@ public class Forms {
         titles.add(label(page, 25, INK), BorderLayout.NORTH);
         String subtitle = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy"));
         if (page.equals("Catalog")) subtitle = "Add, update and remove books.";
-        if (page.equals("Borrowed books")) subtitle = "Books that are currently out on loan.";
+        if (page.equals("Borrowed books")) subtitle = "Track due dates, returns and pending clearance.";
         titles.add(plain(subtitle, 14, MUTED), BorderLayout.SOUTH);
         header.add(titles, BorderLayout.CENTER);
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 6));
         if (page.equals("Dashboard")) tools.add(entry(null, search, "Search books by title", null));
-        if (page.equals("Borrowed books")) tools.add(entry(null, search, "Search student or book", null));
+        if (page.equals("Borrowed books")) tools.add(entry(null, search, "Search student, title or ISBN", "\uE721"));
         if ((page.equals("Dashboard") || page.equals("Catalog")) && addBookButton != null) tools.add(addBookButton);
         header.add(tools, BorderLayout.EAST);
         return header;
@@ -655,7 +659,7 @@ public class Forms {
 
     private JButton filterButton(String name, int count) {
         boolean active = filter.equals(name);
-        Color edge = page.equals("Catalog") && !active ? LINE : null;
+        Color edge = !page.equals("Dashboard") && !active ? LINE : null;
         JButton tab = surfaceButton(name + " (" + count + ")", 38, edge);
         tab.setForeground(active ? INK : MUTED);
         if (page.equals("Dashboard")) {
@@ -667,7 +671,8 @@ public class Forms {
                 tab.setBackground(GREEN);
                 tab.setForeground(Color.WHITE);
             }
-            tab.setBorder(new EmptyBorder(10, 15, 10, 15));
+            int padding = page.equals("Borrowed books") ? 8 : 10;
+            tab.setBorder(new EmptyBorder(padding, 15, padding, 15));
         }
         tab.addActionListener(e -> {
             filter = name;
@@ -747,13 +752,19 @@ public class Forms {
     private void listRow(JPanel rows, int[] widths, boolean heading, Object... values) {
         JPanel line = new JPanel(new GridBagLayout());
         line.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, LINE));
+        boolean loans = page.equals("Borrowed books");
+        int height = page.equals("Dashboard") ? 52 : 46;
+        if (loans) height = heading ? 36 : 66;
         GridBagConstraints cell = new GridBagConstraints();
         cell.fill = GridBagConstraints.HORIZONTAL;
         for (int i = 0; i < values.length; i++) {
             JPanel box = new JPanel(new BorderLayout());
             cell.weightx = i < 2 ? 1 : 0;
-            box.setPreferredSize(new Dimension(widths[i], page.equals("Dashboard") ? 52 : 46));
-            if (values[i] instanceof JComponent) {
+            box.setPreferredSize(new Dimension(widths[i], height));
+            if (loans && heading) box.setBackground(new Color(245, 248, 246));
+            if (loans && values[i] instanceof JComponent) {
+                box.add((JComponent) values[i], BorderLayout.CENTER);
+            } else if (values[i] instanceof JComponent) {
                 JPanel centered = new JPanel(new GridBagLayout());
                 centered.add((JComponent) values[i]);
                 box.add(centered, BorderLayout.WEST);
@@ -762,7 +773,7 @@ public class Forms {
                 JLabel value = label(text, heading ? 11 : 13, heading ? MUTED : INK);
                 if (!heading && i > 0) value.setFont(value.getFont().deriveFont(Font.PLAIN));
                 value.setToolTipText(text);
-                value.setBorder(new EmptyBorder(0, 2, 0, 7));
+                value.setBorder(new EmptyBorder(0, loans ? 10 : 2, 0, 7));
                 box.add(value, BorderLayout.CENTER);
             }
             line.add(box, cell);
@@ -770,14 +781,59 @@ public class Forms {
         rows.add(line);
     }
 
+    private JPanel loanCell(String text, String detail, boolean bold) {
+        JPanel cell = new JPanel(new GridLayout(2, 1, 0, 2));
+        cell.setBorder(new EmptyBorder(12, 10, 12, 6));
+        JLabel title = bold ? label(text, 13, INK) : plain(text, 13, INK);
+        title.setToolTipText(text);
+        JLabel note = plain(detail, 12, MUTED);
+        note.setToolTipText(detail);
+        cell.add(title);
+        cell.add(note);
+        return cell;
+    }
+
+    private JPanel loanStatus(BorrowRecord loan, String status) {
+        String note = "";
+        Color ink = GREEN;
+        Color background = MINT;
+        if (status.equals("Overdue")) {
+            ink = new Color(141, 75, 6);
+            background = new Color(254, 238, 216);
+            note = "Clearance blocked";
+        } else if (status.equals("Returned")) {
+            ink = MUTED;
+            background = new Color(236, 241, 238);
+            DamageFee fee = loan.getFee();
+            note = fee != null && !fee.isPaid() ? "Fee due PHP " + String.format("%.2f", fee.getAmount())
+                    : loan.serviceProgress();
+        }
+        JLabel badge = label(status, 12, ink);
+        badge.setOpaque(true);
+        badge.setBackground(background);
+        badge.setBorder(new EmptyBorder(3, 9, 3, 9));
+        JPanel cell = new JPanel(new BorderLayout(0, 3));
+        cell.setBorder(new EmptyBorder(10, 10, 10, 0));
+        JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        line.add(badge);
+        cell.add(line, BorderLayout.NORTH);
+        JLabel detail = plain(note, 12, MUTED);
+        detail.setToolTipText(note);
+        cell.add(detail, BorderLayout.CENTER);
+        return cell;
+    }
+
     private void borrowedBooks() {
         JPanel rows = new JPanel(new GridLayout(0, 1));
-        boolean librarian = staff instanceof Librarian;
-        int[] widths = {123, 94, 164, 106, 80, librarian ? 134 : 90};
-        listRow(rows, widths, true, "STUDENT NAME", "STUDENT ID", "BORROWED BOOK TITLE", "DATE", "TIME",
-                librarian ? "STATUS / DUE" : "STATUS");
+        JPanel headings = new JPanel(new GridLayout(1, 1));
+        int[] widths = {125, 155, 112, 124, 136};
+        listRow(headings, widths, true, "STUDENT", "BOOK", "BORROWED", "DUE DATE", "STATUS");
         String term = search.getText().trim().toLowerCase();
         int total = 0;
+        int onTime = 0;
+        int overdue = 0;
+        int returned = 0;
+        LocalDate today = LocalDate.now();
         DateTimeFormatter date = DateTimeFormatter.ofPattern("MMM d, yyyy");
         DateTimeFormatter time = DateTimeFormatter.ofPattern("h:mm a");
         for (BorrowRecord loan : data.getLoans()) {
@@ -787,21 +843,54 @@ public class Forms {
             Book book = loan.getBook();
             String keywords = student.getName() + " " + student.getStudentId() + " " + book.getTitle() + " " + book.getIsbn();
             if (!keywords.toLowerCase().contains(term)) continue;
-            String issued = loan.getBorrowTime() == null ? "\u2014" : loan.getBorrowTime().format(time);
-            String status = loan.isOverdue() ? "Overdue" : "Borrowed";
-            if (loan.getReturnDate() != null) status = "Returned";
-            JLabel details = plain(status, 13, loan.isOverdue() ? AMBER : INK);
-            details.setToolTipText("Due " + loan.getDueDate() + " | ISBN " + book.getIsbn());
-            if (librarian) {
-                details.setText(status + " / " + loan.getDueDate().format(DateTimeFormatter.ofPattern("MMM d")));
+            String status;
+            String timing;
+            long days = ChronoUnit.DAYS.between(today, loan.getDueDate());
+            if (loan.getReturnDate() != null) {
+                returned++;
+                status = "Returned";
+                timing = "Back " + loan.getReturnDate().format(date);
+            } else if (loan.isOverdue()) {
+                overdue++;
+                status = "Overdue";
+                timing = days == -1 ? "1 day late" : -days + " days late";
+            } else {
+                onTime++;
+                status = "On time";
+                if (days == 0) timing = "Due today";
+                else if (days == 1) timing = "Due tomorrow";
+                else timing = "In " + days + " days";
             }
-            listRow(rows, widths, false, student.getName(), student.getStudentId(), book.getTitle(),
-                    loan.getBorrowDate().format(date), issued, details);
+            if (!filter.equals("All") && !filter.equals(status)) continue;
+            String issued = loan.getBorrowTime() == null ? "\u2014" : loan.getBorrowTime().format(time);
+            listRow(rows, widths, false,
+                    loanCell(student.getName(), student.getStudentId(), true),
+                    loanCell(book.getTitle(), "ISBN " + book.getIsbn(), true),
+                    loanCell(loan.getBorrowDate().format(date), issued, false),
+                    loanCell(loan.getDueDate().format(date), timing, false),
+                    loanStatus(loan, status));
         }
-        int shown = rows.getComponentCount() - 1;
-        if (shown == 0) rows.add(new JLabel("No matching loans."));
-        results.add(table(rows), BorderLayout.CENTER);
-        results.add(new JLabel("Showing " + shown + " of " + total + " borrowed books"), BorderLayout.SOUTH);
+        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        tabs.add(filterButton("All", onTime + overdue + returned));
+        tabs.add(filterButton("On time", onTime));
+        tabs.add(filterButton("Overdue", overdue));
+        tabs.add(filterButton("Returned", returned));
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.add(label("Open loans", 17, INK), BorderLayout.WEST);
+        bar.add(tabs, BorderLayout.EAST);
+        results.add(bar, BorderLayout.NORTH);
+        int shown = rows.getComponentCount();
+        if (shown == 0) {
+            JLabel message = plain(total == 0 ? "No open loans." : "No matching loans.", 14, MUTED);
+            message.setHorizontalAlignment(JLabel.CENTER);
+            message.setBorder(new EmptyBorder(30, 0, 0, 0));
+            rows.add(message);
+        }
+        JScrollPane loans = table(rows);
+        loans.setColumnHeaderView(headings);
+        results.add(loans, BorderLayout.CENTER);
+        String count = "Showing " + shown + " of " + total + (total == 1 ? " open loan" : " open loans");
+        results.add(plain(count, 13, MUTED), BorderLayout.SOUTH);
     }
 
     // Displays the records for the selected staff task.

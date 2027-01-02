@@ -46,8 +46,26 @@ public class CatalogDisplayTest {
             }
             findButton(window, "Available (3)").doClick(0);
             if (findLabel(window, "Showing 3 of 4 books") == null) throw new AssertionError("Availability filter");
+            LocalDate today = LocalDate.now();
+            staff.issueBook(data, "251-00001", "101", today.minusDays(7));
             findButton(window, "Borrowed books").doClick(0);
-            if (findLabel(window, "Juan Dela Cruz") == null) throw new AssertionError("Missing borrower");
+            if (findLabel(window, "Due today") == null || findLabel(window, "ISBN 108") == null) {
+                throw new AssertionError("Missing due date or book identifier");
+            }
+            findButton(window, "Overdue (1)").doClick(0);
+            if (findLabel(window, "Juan Dela Cruz") == null || findLabel(window, "Bob") != null
+                    || findLabel(window, "Clearance blocked") == null) {
+                throw new AssertionError("Overdue filter must exclude books due today");
+            }
+            staff.processReturn(data, "101", today, "Damaged", "Torn page", 50);
+            desk.refresh();
+            findButton(window, "Returned (1)").doClick(0);
+            if (findLabel(window, "Fee due PHP " + String.format("%.2f", 50.0)) == null) {
+                throw new AssertionError("Returned loan must show the unpaid damage fee");
+            }
+            staff.collectDamageFee(data, "101");
+            desk.refresh();
+            if (findLabel(window, "No matching loans.") == null) throw new AssertionError("Paid loan still listed");
             findButton(window, "Clearance").doClick(0);
             if (findLabel(window, "ISBN") != null || findLabel(window, "261-00001") == null) {
                 throw new AssertionError("Clearance must show the student ID.");
@@ -55,10 +73,13 @@ public class CatalogDisplayTest {
             Student juan = data.studentRecord("261-00001");
             BorrowRecord loan = data.activeHolds(juan).get(0);
             String isbn = loan.getBook().getIsbn();
-            LocalDate today = LocalDate.now();
             staff.processReturn(data, isbn, today.minusDays(1), "Good", "", 0);
             staff.assignServiceHours(data, isbn, 4);
             staff.logServiceHours(data, isbn, today.minusDays(1), 2);
+            findButton(window, "Borrowed books").doClick(0);
+            if (findLabel(window, "Returned") == null || findLabel(window, "2/4 hours") == null) {
+                throw new AssertionError("Returned loan must show outstanding service");
+            }
             findButton(window, "Students").doClick(0);
             if (findLabel(window, "Blocked") == null || findLabel(window, "2/4 hours") == null
                     || !staff.searchStudent(data, juan.getStudentId()).contains("2/4 hours")) {
@@ -66,6 +87,8 @@ public class CatalogDisplayTest {
             }
             findButton(window, "Clearance").doClick(0);
             staff.logServiceHours(data, isbn, today, 2);
+            findButton(window, "Borrowed books").doClick(0);
+            if (findLabel(window, "No open loans.") == null) throw new AssertionError("Cleared loan still listed");
             findButton(window, "Students").doClick(0);
             if (findLabel(window, "Blocked") != null || findLabel(window, "2/4 hours") != null
                     || !staff.searchStudent(data, juan.getStudentId()).contains("Clearance Clear")) {
