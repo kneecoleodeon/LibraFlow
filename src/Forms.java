@@ -1,4 +1,5 @@
 import java.awt.*;
+import java.awt.event.FocusEvent;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -10,26 +11,31 @@ import javax.swing.border.EmptyBorder;
 // Shares the library dashboard, navigation and dialogs between staff screens.
 public class Forms {
     private static final Color FOREST = new Color(18, 62, 36);
+    private static final Color GOLD = new Color(232, 194, 86);
     private static final Color GREEN = new Color(30, 107, 60);
     private static final Color MINT = new Color(231, 244, 236);
     private static final Color INK = new Color(24, 40, 34);
     private static final Color MUTED = new Color(88, 105, 98);
     private static final Color LINE = new Color(225, 232, 228);
     private static final Color AMBER = new Color(186, 106, 28);
-    private final boolean smallScreen =
-            GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds().width < 1080;
+    private final boolean smallScreen = isCompactDesktop();
     private final User staff;
     private final JPanel results = new JPanel(new BorderLayout(0, 10));
     private JButton addBookButton;
     private JFrame window;
     private LibraryData data;
-    private JPanel navigation = new JPanel(new GridLayout(0, 1, 0, 5));
+    private JPanel navigation = new JPanel(new GridLayout(0, 1, 0, 4));
     private JPanel content = new JPanel(new BorderLayout(smallScreen ? 14 : 28, 20));
     private ArrayList<JButton> actions = new ArrayList<>();
     private JPanel toolbar;
     private String page;
     private String filter = "All";
     private JTextField search = new JTextField(17);
+
+    private static boolean isCompactDesktop() {
+        Rectangle desktop = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        return desktop.width < 1080 || desktop.height < 590;
+    }
 
     // Returns the original CSU background color.
     public static Color forest() {
@@ -166,7 +172,7 @@ public class Forms {
 
     // Keeps the staff account and logout available on every page.
     private JPanel sidebar(User staff) {
-        JPanel side = new JPanel(new BorderLayout(0, 18)) {
+        JPanel side = new JPanel(new BorderLayout(0, smallScreen ? 16 : 26)) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D pen = (Graphics2D) g.create();
@@ -180,10 +186,11 @@ public class Forms {
         side.setPreferredSize(new Dimension(smallScreen ? 196 : 216, 0));
         side.setBorder(smallScreen ? new EmptyBorder(15, 9, 12, 9) : new EmptyBorder(32, 14, 28, 14));
         Color pale = new Color(197, 219, 205);
-        Box brand = Box.createVerticalBox();
-        brand.add(label("CARAGA STATE UNIVERSITY", 11, pale));
-        brand.add(Box.createVerticalStrut(6));
-        brand.add(label("Library", 21, Color.WHITE));
+        JPanel brand = new JPanel(new BorderLayout(0, 4));
+        brand.setOpaque(false);
+        brand.setBorder(new EmptyBorder(0, 12, 0, 0));
+        brand.add(label("CARAGA STATE UNIVERSITY", 11, GOLD), BorderLayout.NORTH);
+        brand.add(label("Library", 25, Color.WHITE), BorderLayout.CENTER);
         side.add(brand, BorderLayout.NORTH);
 
         JPanel menu = new JPanel(new BorderLayout());
@@ -192,18 +199,25 @@ public class Forms {
         menu.add(navigation, BorderLayout.NORTH);
         side.add(menu, BorderLayout.CENTER);
 
-        JPanel account = new JPanel(new BorderLayout(0, 5));
+        JPanel account = new JPanel(new BorderLayout(0, 14));
         account.setOpaque(false);
-        JLabel name = label(staff.getName(), 15, Color.WHITE);
+        account.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(63, 99, 77)),
+                new EmptyBorder(16, 0, 0, 0)));
+        JPanel profile = new JPanel(new BorderLayout(10, 0));
+        profile.setOpaque(false);
+        profile.setBorder(new EmptyBorder(0, 6, 0, 0));
+        profile.add(avatar(staff.getName()), BorderLayout.WEST);
+        JPanel details = new JPanel(new BorderLayout(0, 2));
+        details.setOpaque(false);
+        JLabel name = label(staff.getName(), 14, Color.WHITE);
         name.setToolTipText(staff.displayInfo());
-        account.add(name, BorderLayout.NORTH);
-        JLabel role = plain(staff instanceof Admin ? ((Admin) staff).getTitle() : staff.getRole(), 13, pale);
-        role.setFont(role.getFont().deriveFont(Font.ITALIC));
-        role.setBorder(new EmptyBorder(0, 0, 7, 0));
-        account.add(role, BorderLayout.CENTER);
-        JButton logout = surfaceButton("Log out");
-        logout.setIcon(icon("\uE8AC", FOREST));
-        logout.setIconTextGap(10);
+        details.add(name, BorderLayout.NORTH);
+        String role = staff instanceof Admin ? ((Admin) staff).getTitle() : staff.getRole();
+        details.add(plain(role, 12, pale), BorderLayout.SOUTH);
+        profile.add(details, BorderLayout.CENTER);
+        account.add(profile, BorderLayout.NORTH);
+        JButton logout = sidebarButton("Log out");
         logout.addActionListener(e -> {
             staff.logout();
             window.dispose();
@@ -214,16 +228,131 @@ public class Forms {
         return side;
     }
 
-    // Uses the built-in Windows symbols when available.
+    private JLabel avatar(String name) {
+        String[] parts = name.trim().split("\s+");
+        String initials = parts[0].substring(0, 1);
+        if (parts.length > 1) initials += parts[parts.length - 1].substring(0, 1);
+        JLabel avatar = new JLabel(initials.toUpperCase(), JLabel.CENTER) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D pen = (Graphics2D) g.create();
+                pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                pen.setColor(MINT);
+                pen.fillOval(0, (getHeight() - 36) / 2, 36, 36);
+                pen.dispose();
+                super.paintComponent(g);
+            }
+        };
+        avatar.setPreferredSize(new Dimension(36, 36));
+        avatar.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        avatar.setForeground(FOREST);
+        return avatar;
+    }
+
+    private JButton sidebarButton(String title) {
+        boolean logout = title.equals("Log out");
+        JButton button = new JButton(title) {
+            private boolean keyboardFocus;
+
+            @Override
+            protected void processFocusEvent(FocusEvent event) {
+                FocusEvent.Cause cause = event.getCause();
+                keyboardFocus = event.getID() == FocusEvent.FOCUS_GAINED
+                        && (cause == FocusEvent.Cause.TRAVERSAL_FORWARD
+                        || cause == FocusEvent.Cause.TRAVERSAL_BACKWARD
+                        || cause == FocusEvent.Cause.TRAVERSAL);
+                super.processFocusEvent(event);
+                repaint();
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D pen = (Graphics2D) g.create();
+                pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                boolean hover = getModel().isRollover() || getModel().isPressed();
+                if (logout) pen.setColor(hover ? MINT : Color.WHITE);
+                else if (isSelected()) pen.setColor(new Color(49, 90, 68));
+                else pen.setColor(hover ? new Color(34, 77, 52) : FOREST);
+                pen.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
+                pen.setColor(GOLD);
+                if (isSelected()) pen.fillRoundRect(0, 10, 3, getHeight() - 20, 3, 3);
+                if (keyboardFocus) {
+                    pen.setStroke(new BasicStroke(2));
+                    pen.drawRoundRect(2, 2, getWidth() - 5, getHeight() - 5, 14, 14);
+                }
+                pen.dispose();
+                super.paintComponent(g);
+            }
+        };
+        button.setContentAreaFilled(false);
+        button.setFocusPainted(false);
+        button.setRolloverEnabled(true);
+        button.setHorizontalAlignment(logout ? JButton.CENTER : JButton.LEFT);
+        button.setFont(new Font("Segoe UI Semibold", Font.PLAIN, 14));
+        button.setForeground(logout ? FOREST : MINT);
+        button.setIcon(menuIcon(title));
+        button.setIconTextGap(11);
+        int padding = smallScreen ? 9 : 12;
+        button.setBorder(new EmptyBorder(padding, 13, padding, 9));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return button;
+    }
+
+    // Draw at the current display scale, with a consistent stroke for every item.
     private Icon menuIcon(String title) {
-        String symbol = "\uE8A9";
-        if (title.equals("Catalog")) symbol = "\uE82D";
-        if (title.equals("Borrowed books")) symbol = "\uE8AB";
-        if (title.equals("Students")) symbol = "\uE716";
-        if (title.equals("Clearance")) symbol = "\uE73E";
-        if (title.equals("Librarians")) symbol = "\uE77B";
-        if (title.equals("Reports & rules")) symbol = "\uE9D2";
-        return icon(symbol, new Color(204, 225, 211));
+        return new Icon() {
+            public int getIconWidth() { return 20; }
+            public int getIconHeight() { return 20; }
+
+            public void paintIcon(Component component, Graphics g, int x, int y) {
+                Graphics2D pen = (Graphics2D) g.create();
+                pen.translate(x, y);
+                pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                pen.setColor(component.getForeground());
+                pen.setStroke(new BasicStroke(1.55f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                switch (title) {
+                    case "Dashboard":
+                        for (int left = 2; left <= 11; left += 9) {
+                            pen.drawRoundRect(left, 2, 6, 6, 2, 2);
+                            pen.drawRoundRect(left, 11, 6, 6, 2, 2);
+                        }
+                        break;
+                    case "Catalog":
+                        pen.drawRoundRect(4, 2, 12, 16, 3, 3);
+                        pen.drawLine(4, 14, 16, 14);
+                        pen.drawLine(7, 6, 13, 6);
+                        break;
+                    case "Borrowed books":
+                        pen.drawPolyline(new int[]{2, 17, 14}, new int[]{6, 6, 3}, 3);
+                        pen.drawPolyline(new int[]{18, 3, 6}, new int[]{14, 14, 17}, 3);
+                        break;
+                    case "Students":
+                    case "Librarians":
+                        pen.drawOval(4, 3, 6, 6);
+                        pen.drawArc(1, 12, 12, 10, 0, 180);
+                        pen.drawArc(11, 3, 6, 6, -70, 140);
+                        pen.drawArc(10, 12, 9, 10, 0, 78);
+                        break;
+                    case "Clearance":
+                        pen.drawPolygon(new int[]{10, 17, 16, 14, 10, 6, 4, 3},
+                                new int[]{2, 5, 12, 15, 18, 15, 12, 5}, 8);
+                        pen.drawPolyline(new int[]{7, 9, 13}, new int[]{10, 12, 8}, 3);
+                        break;
+                    case "Reports & rules":
+                        pen.drawRoundRect(2, 2, 16, 16, 4, 4);
+                        pen.drawLine(6, 14, 6, 11);
+                        pen.drawLine(10, 14, 10, 6);
+                        pen.drawLine(14, 14, 14, 9);
+                        break;
+                    case "Log out":
+                        pen.drawPolyline(new int[]{9, 3, 3, 9}, new int[]{3, 3, 17, 17}, 4);
+                        pen.drawLine(8, 10, 18, 10);
+                        pen.drawPolyline(new int[]{14, 18, 14}, new int[]{6, 10, 14}, 3);
+                        break;
+                }
+                pen.dispose();
+            }
+        };
     }
 
     // Draws a small icon without an external font or image file.
@@ -255,12 +384,7 @@ public class Forms {
             if (task.equals("Add book")) addBookButton = action;
             else tools.add(action);
         }
-        JButton tab = surfaceButton(title);
-        tab.setIcon(menuIcon(title));
-        tab.setIconTextGap(12);
-        tab.setHorizontalAlignment(JButton.LEFT);
-        tab.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        tab.setBorder(new EmptyBorder(10, 12, 10, 12));
+        JButton tab = sidebarButton(title);
         tab.addActionListener(e -> {
             search.setText("");
             page = title;
@@ -281,7 +405,7 @@ public class Forms {
         JButton home = (JButton) navigation.getComponent(0);
         home.doClick(0);
         window.pack();
-        showWindow(window, new Dimension(1180, 735), new Dimension(smallScreen ? 950 : 1080, 495));
+        showWindow(window, new Dimension(1180, 735), smallScreen ? new Dimension(950, 495) : new Dimension(1080, 590));
     }
 
     // Keep all controls reachable when display scaling leaves a small desktop.
@@ -309,8 +433,8 @@ public class Forms {
         for (Component item : navigation.getComponents()) {
             JButton tab = (JButton) item;
             boolean active = tab.getText().equals(page);
-            tab.setBackground(active ? new Color(49, 87, 69) : FOREST);
-            tab.setForeground(active ? Color.WHITE : new Color(200, 222, 209));
+            tab.setSelected(active);
+            tab.setForeground(active ? Color.WHITE : new Color(212, 229, 218));
         }
         content.removeAll();
         JPanel top = new JPanel(new BorderLayout(0, 16));

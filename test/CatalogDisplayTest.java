@@ -34,7 +34,12 @@ public class CatalogDisplayTest {
             }
             JButton remove = findButton(window, "Remove Clean Code");
             if (remove == null || remove.isEnabled()) throw new AssertionError("A borrowed book can be removed.");
-            findButton(window, "Catalog").doClick(0);
+            JButton dashboard = findButton(window, "Dashboard");
+            JButton catalog = findButton(window, "Catalog");
+            catalog.doClick(0);
+            if (dashboard.isSelected() || !catalog.isSelected() || !dashboard.isFocusable()) {
+                throw new AssertionError("Only Catalog should be active, with Dashboard still keyboard accessible.");
+            }
             findButton(window, "Available (3)").doClick(0);
             if (findLabel(window, "Showing 3 of 4 books") == null) throw new AssertionError("Availability filter");
             findButton(window, "Borrowed books").doClick(0);
