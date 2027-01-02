@@ -226,7 +226,7 @@ public class Forms {
         JPanel profile = new JPanel(new BorderLayout(6, 0));
         profile.setOpaque(false);
         profile.setBorder(new EmptyBorder(0, 8, 0, 0));
-        profile.add(avatar(staff.getName()), BorderLayout.WEST);
+        profile.add(avatar(staff.getName(), 30), BorderLayout.WEST);
         JPanel details = new JPanel(new BorderLayout(0, 2));
         details.setOpaque(false);
         JLabel name = label(staff.getName(), 14, Color.WHITE);
@@ -247,7 +247,7 @@ public class Forms {
         return side;
     }
 
-    private JLabel avatar(String name) {
+    private JLabel avatar(String name, int size) {
         String[] parts = name.trim().split("\\s+");
         String initials = parts[0].substring(0, 1);
         if (parts.length > 1) initials += parts[parts.length - 1].substring(0, 1);
@@ -257,13 +257,13 @@ public class Forms {
                 Graphics2D pen = (Graphics2D) g.create();
                 pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 pen.setColor(MINT);
-                pen.fillOval(0, (getHeight() - 30) / 2, 30, 30);
+                pen.fillOval(0, (getHeight() - size) / 2, size, size);
                 pen.dispose();
                 super.paintComponent(g);
             }
         };
-        avatar.setPreferredSize(new Dimension(30, 30));
-        avatar.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        avatar.setPreferredSize(new Dimension(size, size));
+        avatar.setFont(new Font("Segoe UI", Font.BOLD, size == 30 ? 13 : 16));
         avatar.setForeground(FOREST);
         return avatar;
     }
@@ -1050,40 +1050,38 @@ public class Forms {
         JPanel profile = new JPanel(new BorderLayout(12, 14));
         profile.setBorder(new EmptyBorder(8, 12, 6, 12));
         JPanel identity = new JPanel(new BorderLayout(12, 0));
-        identity.add(avatar(student.getName()), BorderLayout.WEST);
+        identity.add(avatar(student.getName(), 44), BorderLayout.WEST);
         JPanel name = new JPanel(new BorderLayout(0, 2));
         JLabel heading = label(student.getName(), 20, INK);
         heading.setToolTipText(student.getName());
         name.add(heading, BorderLayout.NORTH);
-        String id = "Student ID  " + student.getStudentId();
-        JLabel number = plain(id, 13, MUTED);
-        number.setToolTipText(id);
+        String info = student.getStudentId() + "   ·   " + student.getCourse() + "   ·   Year " + student.getYearLevel();
+        JLabel number = plain(info, 13, MUTED);
+        number.setToolTipText("Student ID  " + info);
+        number.getAccessibleContext().setAccessibleName("Student ID " + info);
         name.add(number, BorderLayout.SOUTH);
         identity.add(name, BorderLayout.CENTER);
+        identity.add(recordField("Clearance", badge(clear ? "Clear" : "Blocked", clear)), BorderLayout.EAST);
         profile.add(identity, BorderLayout.NORTH);
 
-        JPanel facts = new JPanel(new GridLayout(1, 3, 12, 0));
-        facts.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 1, 0, LINE), new EmptyBorder(10, 0, 10, 0)));
-        facts.add(recordField("Course", label(student.getCourse(), 14, INK)));
-        facts.add(recordField("Year level", label(student.getYearLevel(), 14, INK)));
-        facts.add(recordField("Clearance", badge(clear ? "Clear" : "Blocked", clear)));
-        profile.add(facts, BorderLayout.CENTER);
-
-        JPanel history = new JPanel(new BorderLayout(0, 6));
+        JPanel history = new JPanel(new BorderLayout(0, 10));
+        history.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, LINE), new EmptyBorder(14, 0, 0, 0)));
         history.add(label("Loan history", 15, INK), BorderLayout.NORTH);
         Box entries = Box.createVerticalBox();
         for (BorrowRecord loan : data.getLoans()) {
-            if (loan.getStudent() == student) entries.add(loanEntry(loan), 0);
+            if (loan.getStudent() != student) continue;
+            if (entries.getComponentCount() > 0) entries.add(Box.createVerticalStrut(10), 0);
+            entries.add(loanEntry(loan), 0);
         }
         if (entries.getComponentCount() == 0) {
             history.add(plain("No loans recorded.", 13, MUTED), BorderLayout.CENTER);
         } else {
             JScrollPane list = scroll(entries);
-            list.setPreferredSize(new Dimension(RECORD_WIDTH, Math.min(180, entries.getPreferredSize().height)));
+            list.setPreferredSize(new Dimension(RECORD_WIDTH, Math.min(222, entries.getPreferredSize().height)));
             history.add(list, BorderLayout.CENTER);
         }
-        profile.add(history, BorderLayout.SOUTH);
+        profile.add(history, BorderLayout.CENTER);
         profile.setPreferredSize(new Dimension(RECORD_WIDTH + 24, profile.getPreferredSize().height));
         return profile;
     }
@@ -1097,28 +1095,52 @@ public class Forms {
     }
 
     private JPanel loanEntry(BorrowRecord loan) {
-        JPanel row = new JPanel(new BorderLayout(0, 4));
-        row.setBorder(new EmptyBorder(4, 0, 8, 0));
+        JPanel row = card();
+        row.setBorder(new EmptyBorder(13, 15, 13, 15));
         JPanel title = new JPanel(new BorderLayout(10, 0));
-        JLabel book = label(loan.getBook().getTitle(), 14, INK);
+        JLabel book = label(loan.getBook().getTitle(), 15, FOREST);
         book.setToolTipText(book.getText());
         title.add(book, BorderLayout.CENTER);
+        JLabel isbn = plain("ISBN " + loan.getBook().getIsbn(), 12, MUTED);
+        isbn.setToolTipText(isbn.getText());
+        title.add(isbn, BorderLayout.SOUTH);
         String state = loan.isOpen() ? "Borrowed" : "Closed";
         if (loan.isOverdue()) state = "Overdue";
         else if (loan.isOpen() && loan.getReturnDate() != null) state = "Returned";
         title.add(badge(state, !loan.isOpen() || state.equals("Borrowed")), BorderLayout.EAST);
         row.add(title, BorderLayout.NORTH);
-        JTextArea details = new JTextArea();
-        // Loading the text must not scroll the book title out of view.
-        ((DefaultCaret) details.getCaret()).setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
-        details.setText(loan.historyDetails());
-        details.setEditable(false);
-        details.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        details.setForeground(MUTED);
-        details.setLineWrap(true);
-        details.setWrapStyleWord(true);
-        details.setSize(RECORD_WIDTH - UIManager.getInt("ScrollBar.width"), 1);
-        row.add(details, BorderLayout.CENTER);
+        DateTimeFormatter date = DateTimeFormatter.ofPattern("MMM d, yyyy");
+        JPanel facts = new JPanel(new GridLayout(1, 3, 10, 0));
+        facts.add(recordField("Borrowed", label(loan.getBorrowDate().format(date), 13, INK)));
+        facts.add(recordField("Due date", label(loan.getDueDate().format(date), 13, INK)));
+        JLabel issuer = label(loan.getIssuedBy().getName(), 13, INK);
+        facts.add(recordField("Issued by", issuer));
+        issuer.setToolTipText(loan.getIssuedBy().displayInfo());
+        issuer.getAccessibleContext().setAccessibleDescription(issuer.getToolTipText());
+        row.add(facts, BorderLayout.CENTER);
+
+        JPanel notes = new JPanel(new BorderLayout(0, 8));
+        if (loan.getReturnDate() != null) {
+            JTextArea details = new JTextArea();
+            ((DefaultCaret) details.getCaret()).setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
+            details.setText(loan.historyDetails());
+            details.setEditable(false);
+            details.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+            details.setForeground(MUTED);
+            details.setLineWrap(true);
+            details.setWrapStyleWord(true);
+            details.setSize(RECORD_WIDTH - 30 - UIManager.getInt("ScrollBar.width"), 1);
+            notes.add(details, BorderLayout.CENTER);
+        }
+        if (loan.needsHoursAssigned()) {
+            JPanel next = new JPanel(new BorderLayout(10, 0));
+            next.setBackground(MINT);
+            next.setBorder(new EmptyBorder(6, 10, 6, 10));
+            next.add(plain("Next step", 13, FOREST), BorderLayout.WEST);
+            next.add(label(loan.serviceProgress(), 13, GREEN), BorderLayout.EAST);
+            notes.add(next, loan.getReturnDate() == null ? BorderLayout.CENTER : BorderLayout.SOUTH);
+        }
+        if (notes.getComponentCount() > 0) row.add(notes, BorderLayout.SOUTH);
         row.setPreferredSize(new Dimension(1, row.getPreferredSize().height));
         return row;
     }

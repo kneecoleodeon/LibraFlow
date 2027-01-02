@@ -1,5 +1,6 @@
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 // Links a student, a book and the issuing librarian.
 public class BorrowRecord {
@@ -32,6 +33,8 @@ public class BorrowRecord {
 
     // Returns the book.
     public Book getBook() { return book; }
+
+    public Librarian getIssuedBy() { return issuedBy; }
 
     // Returns the issue date for the dashboard.
     public LocalDate getBorrowDate() { return borrowDate; }
@@ -173,17 +176,15 @@ public class BorrowRecord {
         closeIfReady();
     }
 
-    // The student and title already appear above the loan in the student record.
+    // Return and service notes below the loan dates in the student record.
     public String historyDetails() {
-        String text = "ISBN " + book.getIsbn() + "   ·   Borrowed " + borrowDate + "   ·   Due " + dueDate
-                + "\nIssued by " + issuedBy.displayInfo();
-        if (returnDate != null) text += "\nReturned " + returnDate + "   ·   " + bookCondition;
+        if (returnDate == null) return "";
+        String text = "Returned " + returnDate.format(DateTimeFormatter.ofPattern("MMM d, yyyy")) + "   ·   " + bookCondition;
         if (fee != null) {
             text += "\nDamage fee " + fee.getFeeId() + "   ·   " + String.format("PHP %.2f", fee.getAmount())
                     + " (" + fee.getStatus() + ")   ·   " + fee.getDamageNotes();
         }
-        if (needsHoursAssigned()) text += "\nNext step   ·   " + serviceProgress();
-        else if (hold != null) text += "\nService   ·   " + hold.summary();
+        if (hold != null && !needsHoursAssigned()) text += "\nService   ·   " + hold.summary();
         return text;
     }
 

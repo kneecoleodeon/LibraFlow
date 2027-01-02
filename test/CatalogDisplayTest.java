@@ -81,6 +81,9 @@ public class CatalogDisplayTest {
             }
             Student juan = data.studentRecord("261-00001");
             BorrowRecord loan = data.activeHolds(juan).get(0);
+            findButton(window, "Students").doClick(0);
+            checkStudentRecord(window);
+            findButton(window, "Clearance").doClick(0);
             findButton(window, "Return book 261-00001 Clean Code").doClick(0);
             if (selected[0] != loan) throw new AssertionError("Wrong loan selected for return.");
             String isbn = loan.getBook().getIsbn();
@@ -118,6 +121,21 @@ public class CatalogDisplayTest {
         } finally {
             window.dispose();
         }
+    }
+
+    private static void checkStudentRecord(Window window) {
+        boolean[] complete = {false};
+        SwingUtilities.invokeLater(() -> {
+            for (Window dialog : window.getOwnedWindows()) {
+                if (!dialog.isShowing()) continue;
+                complete[0] = findLabel(dialog, "Blocked") != null && findLabel(dialog, "Clean Code") != null
+                        && findLabel(dialog, "Overdue") != null && findLabel(dialog, "Return book") != null
+                        && findLabel(dialog, "Carlo Reyes") != null && findLabel(dialog, "Due date") != null;
+                dialog.dispose();
+            }
+        });
+        findButton(window, "View 261-00001").doClick(0);
+        if (!complete[0]) throw new AssertionError("Student record is missing overdue loan details.");
     }
 
     // Correct only the duplicate ISBN. Title and author must survive the failed Save.
