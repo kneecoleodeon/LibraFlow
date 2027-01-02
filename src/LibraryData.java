@@ -101,6 +101,16 @@ public final class LibraryData {
         return null;
     }
 
+    // Restricts sign-in to the selected staff portal role.
+    public User authenticate(String username, String password, String expectedRole) {
+        User staff = authenticate(username, password);
+        if (staff != null && !staff.getRole().equalsIgnoreCase(expectedRole)) {
+            staff.logout();
+            throw new IllegalArgumentException("Access restricted. Use the " + staff.getRole() + " login portal.");
+        }
+        return staff;
+    }
+
     // Registers a librarian account.
     public void addLibrarian(String id, String name, String username, String password) {
         checkId(id);

@@ -18,6 +18,7 @@ public class LoginScreen {
     private JFrame window = new JFrame("LibraFlow");
     private JTextField username = new JTextField(16);
     private JPasswordField password = new JPasswordField(16);
+    private String portalRole = "Admin";
 
     // Places the university name and the staff form side by side.
     public LoginScreen(LibraryData data) {
@@ -117,6 +118,7 @@ public class LoginScreen {
         JLabel prompt = new JLabel("Not an admin?");
         change.addActionListener(e -> {
             boolean librarian = change.getText().equals("Librarian login");
+            portalRole = librarian ? "Librarian" : "Admin";
             title.setText(librarian ? "Librarian Login" : "Admin Login");
             subtitle.setText(librarian ? "Sign in to manage loans and student records."
                     : "Sign in to manage books and the catalog.");
@@ -167,7 +169,13 @@ public class LoginScreen {
             message("Enter username and password.");
             return;
         }
-        User staff = data.authenticate(name, secret);
+        User staff;
+        try {
+            staff = data.authenticate(name, secret, portalRole);
+        } catch (IllegalArgumentException error) {
+            message(error.getMessage());
+            return;
+        }
         if (staff == null) {
             message("Incorrect username or password.");
             return;

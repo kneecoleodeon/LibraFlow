@@ -56,6 +56,22 @@ public class LMSTest {
         check(data.authenticate("lib", "wrong") == null && data.authenticate(bob, "123") == null, "Login refused");
         lib.logout();
         check(!lib.login() && lib.login("lib", "lib123"), "Logout and login");
+        try {
+            data.authenticate("lib", "lib123", "Admin");
+            check(false, "Librarian allowed into Admin portal");
+        } catch (IllegalArgumentException expected) {
+            check(expected.getMessage().toLowerCase().contains("restricted") && !lib.login(),
+                    "Librarian blocked from Admin portal");
+        }
+        try {
+            data.authenticate("admin", "admin123", "Librarian");
+            check(false, "Admin allowed into Librarian portal");
+        } catch (IllegalArgumentException expected) {
+            check(expected.getMessage().toLowerCase().contains("restricted") && !admin.login(),
+                    "Admin blocked from Librarian portal");
+        }
+        check(data.authenticate("admin", "admin123", "Admin") == admin
+                && data.authenticate("lib", "lib123", "Librarian") == lib, "Matching portal login allowed");
 
         admin.addLibrarian(data, "E2", "Ana", "ana", "secret");
         check(data.authenticate("ana", "secret") != null && data.staffList().contains("Ana"), "Add staff");
