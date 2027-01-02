@@ -228,8 +228,8 @@ public class Forms {
         JPanel brand = new JPanel(new BorderLayout(0, 4));
         brand.setOpaque(false);
         brand.setBorder(new EmptyBorder(0, 12, 0, 0));
-        brand.add(label("CARAGA STATE UNIVERSITY", 11, GOLD), BorderLayout.NORTH);
-        brand.add(label("Library", 25, Color.WHITE), BorderLayout.CENTER);
+        brand.add(label("LIBRAFLOW", 11, GOLD), BorderLayout.NORTH);
+        brand.add(label("Management System", smallScreen ? 15 : 17, Color.WHITE), BorderLayout.CENTER);
         side.add(brand, BorderLayout.NORTH);
 
         JPanel menu = new JPanel(new BorderLayout());

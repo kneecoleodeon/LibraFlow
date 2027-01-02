@@ -42,7 +42,7 @@ public class LoginScreen {
         panel.setBorder(compact ? new EmptyBorder(24, 32, 52, 12) : new EmptyBorder(44, 56, 80, 24));
         Color gold = new Color(232, 194, 86);
         Box title = Box.createVerticalBox();
-        title.add(Forms.label("CARAGA STATE UNIVERSITY", 13, gold));
+        title.add(Forms.label("LIBRAFLOW", 13, gold));
         title.add(Box.createVerticalStrut(6));
         title.add(Forms.label("Library Management System", compact ? 30 : 34, Color.WHITE));
         title.add(Box.createVerticalStrut(6));
@@ -58,10 +58,10 @@ public class LoginScreen {
         return panel;
     }
 
-    // Builds the sign-in panel with the original CSU seal.
+    // Builds the sign-in panel with the library logo.
     private JPanel loginForm() {
         JPanel sheet = new JPanel(new BorderLayout(0, compact ? 8 : 20)) {
-            // Rounds only the edge next to the campus panel.
+            // Rounds only the edge next to the brand panel.
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D pen = (Graphics2D) g.create();
@@ -77,7 +77,7 @@ public class LoginScreen {
 
         JPanel heading = new JPanel(new BorderLayout(0, 4));
         heading.setOpaque(false);
-        ImageIcon seal = new ImageIcon("assets/csu_logo.png");
+        ImageIcon seal = new ImageIcon("assets/logo.png");
         if (seal.getIconWidth() > 0) {
             JLabel logo = new JLabel(seal);
             logo.setBorder(new EmptyBorder(0, 0, 6, 0));

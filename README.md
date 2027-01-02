@@ -51,7 +51,7 @@ LibraFlow/
 │   ├── CatalogDisplayTest.java
 │   └── LMSTest.java
 ├── assets/
-│   └── csu_logo.png
+│   └── logo.png
 ├── diagrams/
 ├── .vscode/
 │   └── settings.json
