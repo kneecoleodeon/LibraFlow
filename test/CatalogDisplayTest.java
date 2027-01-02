@@ -1,6 +1,7 @@
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
+import java.time.LocalDate;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
@@ -15,10 +16,13 @@ public class CatalogDisplayTest {
         LibraryData data = new LibraryData();
         String title = "<html>Mga Kuwento ni Doña Luz";
         data.addBook("QA-1", title, "A. Reyes");
-        Forms desk = new Forms(data, data.authenticate("lib", "lib123"));
+        Librarian staff = (Librarian) data.authenticate("lib", "lib123");
+        Forms desk = new Forms(data, staff);
         desk.addPage("Dashboard", "Add book");
         desk.addPage("Catalog");
         desk.addPage("Borrowed books");
+        desk.addPage("Students");
+        desk.addPage("Clearance");
         desk.show();
         Window window = SwingUtilities.getWindowAncestor(desk.getActions().get(0));
         try {
@@ -44,6 +48,29 @@ public class CatalogDisplayTest {
             if (findLabel(window, "Showing 3 of 4 books") == null) throw new AssertionError("Availability filter");
             findButton(window, "Borrowed books").doClick(0);
             if (findLabel(window, "Juan Dela Cruz") == null) throw new AssertionError("Missing borrower");
+            findButton(window, "Clearance").doClick(0);
+            if (findLabel(window, "ISBN") != null || findLabel(window, "261-00001") == null) {
+                throw new AssertionError("Clearance must show the student ID.");
+            }
+            Student juan = data.studentRecord("261-00001");
+            BorrowRecord loan = data.activeHolds(juan).get(0);
+            String isbn = loan.getBook().getIsbn();
+            LocalDate today = LocalDate.now();
+            staff.processReturn(data, isbn, today.minusDays(1), "Good", "", 0);
+            staff.assignServiceHours(data, isbn, 4);
+            staff.logServiceHours(data, isbn, today.minusDays(1), 2);
+            findButton(window, "Students").doClick(0);
+            if (findLabel(window, "Blocked") == null || findLabel(window, "2/4 hours") == null
+                    || !staff.searchStudent(data, juan.getStudentId()).contains("2/4 hours")) {
+                throw new AssertionError("Students must show the current hold and service progress.");
+            }
+            findButton(window, "Clearance").doClick(0);
+            staff.logServiceHours(data, isbn, today, 2);
+            findButton(window, "Students").doClick(0);
+            if (findLabel(window, "Blocked") != null || findLabel(window, "2/4 hours") != null
+                    || !staff.searchStudent(data, juan.getStudentId()).contains("Clearance Clear")) {
+                throw new AssertionError("Students must reflect completed service.");
+            }
             System.out.println("Catalog display check passed.");
         } finally {
             window.dispose();

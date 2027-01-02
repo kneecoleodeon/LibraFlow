@@ -809,9 +809,18 @@ public class Forms {
         JPanel panel = card();
         JPanel rows = new JPanel(new GridLayout(0, 1));
         if (page.equals("Students")) {
-            row(rows, true, "STUDENT ID", "NAME", "COURSE", "YEAR LEVEL");
+            int[] widths = {100, 140, 80, 90, 100, 168};
+            listRow(rows, widths, true, "STUDENT ID", "NAME", "COURSE", "YEAR LEVEL", "CLEARANCE", "SERVICE");
             for (Student student : data.getStudents()) {
-                row(rows, false, student.getStudentId(), student.getName(), student.getCourse(), student.getYearLevel());
+                ArrayList<BorrowRecord> holds = data.activeHolds(student);
+                String progress = "";
+                for (BorrowRecord loan : holds) {
+                    if (!progress.isEmpty()) progress += ", ";
+                    progress += loan.serviceProgress();
+                }
+                JLabel status = holds.isEmpty() ? label("Clear", 13, GREEN) : label("Blocked", 13, AMBER);
+                listRow(rows, widths, false, student.getStudentId(), student.getName(), student.getCourse(),
+                        student.getYearLevel(), status, holds.isEmpty() ? "\u2014" : progress);
             }
         } else if (page.equals("Librarians")) {
             row(rows, true, "EMPLOYEE ID", "NAME", "USERNAME");
@@ -832,13 +841,29 @@ public class Forms {
     }
 
     private void loanRows(JPanel rows) {
-        row(rows, true, "ISBN", "TITLE", "STUDENT ID", "DUE DATE", "SERVICE");
+        int[] widths = {100, 140, 190, 108, 135};
+        listRow(rows, widths, true, "STUDENT ID", "NAME", "TITLE", "DUE DATE", "SERVICE");
         for (BorrowRecord loan : data.getLoans()) {
             if (loan.hasHold()) {
-                row(rows, false, loan.getBook().getIsbn(), loan.getBook().getTitle(),
-                        loan.getStudent().getStudentId(), loan.getDueDate().toString(), loan.serviceProgress());
+                listRow(rows, widths, false, loan.getStudent().getStudentId(), loan.getStudent().getName(),
+                        loan.getBook().getTitle(), loan.getDueDate().toString(), loan.serviceProgress());
             }
         }
+    }
+
+    public BorrowRecord chooseHold(ArrayList<BorrowRecord> holds) {
+        if (holds.size() == 1) return holds.get(0);
+        JComboBox<String> books = new JComboBox<>();
+        books.addItem("Select a book...");
+        for (BorrowRecord loan : holds) {
+            books.addItem(books.getItemCount() + ". " + loan.getBook().getTitle()
+                    + " - due " + loan.getDueDate() + " - " + loan.serviceProgress());
+        }
+        String title = "Choose a hold for " + holds.get(0).getStudent().getStudentId();
+        if (dialog(title, books, 0, "Continue", "Cancel") != 0) return null;
+        int choice = books.getSelectedIndex();
+        if (choice < 1) throw new IllegalArgumentException("Select a book first.");
+        return holds.get(choice - 1);
     }
 
     // Gives each dialog the same actions and treats closing as cancellation.

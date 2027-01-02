@@ -231,19 +231,36 @@ public final class LibraryData {
         students.add(new Student(id.trim(), name, course, year));
     }
 
+    // A student can have a separate hold on each overdue loan.
+    public ArrayList<BorrowRecord> activeHolds(Student student) {
+        ArrayList<BorrowRecord> holds = new ArrayList<>();
+        for (BorrowRecord loan : borrowRecords) {
+            if (loan.getStudent() == student && loan.hasHold()) holds.add(loan);
+        }
+        return holds;
+    }
+
+    public String studentSummary(Student student) {
+        trackOverdue();
+        ArrayList<BorrowRecord> holds = activeHolds(student);
+        String result = student.displayInfo() + "\nClearance " + (holds.isEmpty() ? "Clear" : "Blocked");
+        for (BorrowRecord loan : holds) {
+            result += "\n" + loan.getBook().getTitle() + " - " + loan.serviceProgress();
+        }
+        return result;
+    }
+
     // Shows loan history and current clearance.
     public String viewLoans(String id) {
-        trackOverdue();
         Student student = studentRecord(id);
-        boolean blocked = false;
+        String summary = studentSummary(student);
         String result = "";
         for (BorrowRecord loan : borrowRecords) {
             if (loan.getStudent() == student) {
                 result += "\n" + loan.summary() + "\n";
-                if (loan.hasHold()) blocked = true;
             }
         }
-        return student.displayInfo() + "\nClearance " + (blocked ? "Blocked" : "Clear") + "\n" + result;
+        return summary + "\n" + result;
     }
 
     // Finds the exact catalog entry before asking for a student ID.

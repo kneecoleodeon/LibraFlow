@@ -154,24 +154,46 @@ public class LibrarianScreen {
         }
     }
 
-    // Collects hold or service details.
+    // Service belongs to a specific loan, even when a student has several holds.
     private void clearanceAction(String action) {
-        if (action.equals("Assign service hours")) {
-            String[] v = forms.input(action, "ISBN", "Required hours");
-            if (v == null) return;
-            staff.assignServiceHours(data, v[0], LibraryData.number(v[1], "Hours"));
-            forms.saved(data.openLoan(v[0]).summary());
-        } else if (action.equals("Log service hours")) {
-            String[] v = forms.input("Verify and log service", "ISBN", "Service date YYYY-MM-DD", "Hours");
-            if (v == null) return;
-            forms.saved(staff.logServiceHours(data, v[0], LibraryData.date(v[1]),
-                    LibraryData.number(v[2], "Hours")));
-        } else if (action.equals("Block clearance")) {
-            String[] fields = forms.ask(action, "Block", "ISBN");
-            if (fields != null) forms.message(staff.blockClearance(data, fields[0]));
-        } else if (action.equals("Unblock clearance")) {
-            String[] fields = forms.ask(action, "Unblock", "ISBN");
-            if (fields != null) forms.message(staff.unblockClearance(data, fields[0]));
+        boolean assign = action.equals("Assign service hours");
+        boolean log = action.equals("Log service hours");
+        boolean unblock = action.equals("Unblock clearance");
+        String[] fields;
+        if (assign) {
+            fields = forms.input(action, "Student ID", "Required hours");
+        } else if (log) {
+            fields = forms.input("Verify and log service", "Student ID", "Service date YYYY-MM-DD", "Hours");
+        } else {
+            fields = forms.ask(action, unblock ? "Unblock" : "Block", "Student ID");
         }
+        if (fields == null) return;
+
+        Student student = data.studentRecord(fields[0]);
+        data.trackOverdue();
+        ArrayList<BorrowRecord> holds = data.activeHolds(student);
+        if (holds.isEmpty()) {
+            if (unblock) {
+                forms.message(student.displayInfo() + "\nClearance is already clear.");
+                return;
+            }
+            throw new IllegalArgumentException("This student has no active overdue hold.");
+        }
+        BorrowRecord loan = forms.chooseHold(holds);
+        if (loan == null) return;
+
+        String isbn = loan.getBook().getIsbn();
+        if (assign) {
+            staff.assignServiceHours(data, isbn, LibraryData.number(fields[1], "Hours"));
+        } else if (log) {
+            staff.logServiceHours(data, isbn, LibraryData.date(fields[1]), LibraryData.number(fields[2], "Hours"));
+        } else if (unblock) {
+            staff.unblockClearance(data, isbn);
+        } else {
+            staff.blockClearance(data, isbn);
+        }
+        String summary = data.studentSummary(student);
+        if (assign || log) forms.saved(summary);
+        else forms.message(summary);
     }
 }

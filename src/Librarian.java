@@ -48,7 +48,7 @@ public class Librarian extends User {
 
     // Shows a student record.
     public String searchStudent(LibraryData data, String id) {
-        return data.studentRecord(id).displayInfo();
+        return data.studentSummary(data.studentRecord(id));
     }
 
     // Updates an existing student.
