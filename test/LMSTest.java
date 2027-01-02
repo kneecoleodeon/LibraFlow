@@ -71,6 +71,8 @@ public class LMSTest {
         admin.addBook(data, "200", "Java", "Lee");
         lib.updateBook(data, "200", "Java Basics", null);
         check(lib.searchBook(data, "Basics", "Lee").size() == 1, "Title edit and combined search");
+        check(lib.searchBook(data, "lee  BASICS 200").size() == 1
+                && lib.searchBook(data, "Lee 108").isEmpty(), "Match all words across author, title and ISBN");
         admin.updateBook(data, "200", "Java Lab", "Diaz");
         check(data.getActivity().size() == 5 && data.getActivity().get(0)[0].equals("Updated Java Lab"),
                 "Recent activity shows latest five events in reverse order");

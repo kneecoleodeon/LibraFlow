@@ -1,6 +1,5 @@
 import javax.swing.JButton;
 import java.time.LocalDate;
-import java.util.ArrayList;
 
 // Shows the circulation desk menu.
 public class LibrarianScreen {
@@ -14,11 +13,11 @@ public class LibrarianScreen {
         this.staff = staff;
         forms = new Forms(data, staff);
         forms.addPage("Dashboard", "Add book");
-        forms.addPage("Catalog", "Search by title and author", "Check availability");
-        forms.addPage("Borrowed books", "Issue book", "Process return", "Inspect book condition",
-                "Collect damage fee", "Track overdue");
-        forms.addPage("Students", "Register student", "Search student", "View loans and clearance", "Update student");
-        forms.addPage("Clearance", "Assign service hours", "Log service hours", "Block clearance", "Unblock clearance");
+        forms.addPage("Catalog", "Add book");
+        forms.addPage("Borrowed books", "Issue book", "Process return");
+        forms.addPage("Students", "Register student");
+        forms.addPage("Clearance");
+        forms.setLoanAction(this::handleLoan);
         for (JButton button : forms.getActions()) {
             button.addActionListener(e -> handle(button.getText()));
         }
@@ -36,46 +35,31 @@ public class LibrarianScreen {
         forms.refresh();
     }
 
-    // Opens the selected staff task.
     private void choose(String action) {
-        if (action.equals("Search by title and author")) {
-            String[] fields = forms.ask(action, "Search", "Title", "Author");
-            if (fields == null) return;
-            ArrayList<Book> matches = staff.searchBook(data, fields[0], fields[1]);
-            String result = "";
-            for (Book book : matches) result += book + "\n";
-            forms.message(matches.isEmpty() ? "No matching books." : result);
-        } else if (action.equals("Issue book")) {
+        if (action.equals("Issue book")) {
             forms.issueBook(staff);
         } else if (action.equals("Process return")) {
-            startReturn(true);
-        } else if (action.equals("Inspect book condition")) {
-            startReturn(false);
-        } else if (action.equals("Collect damage fee")) {
-            String[] fields = forms.ask(action, "Find fee", "ISBN");
-            if (fields != null) collect(fields[0]);
-        } else if (action.equals("Track overdue")) {
-            forms.message(staff.trackOverdue(data));
-        } else if (action.equals("Check availability")) {
-            String[] fields = forms.ask(action, "Check", "ISBN");
-            if (fields != null) forms.message(staff.checkAvailability(data, fields[0]));
-        } else if (action.equals("Register student") || action.equals("Update student")
-                || action.equals("Search student") || action.equals("View loans and clearance")) {
-            studentAction(action);
-        } else {
-            clearanceAction(action);
+            String[] search = forms.ask("Find borrowed book", "Find loan", "ISBN");
+            if (search != null) handleLoan(data.loanForReturn(search[0]));
+        } else if (action.equals("Register student")) {
+            String[] fields = forms.input(action, "Student ID", "Name", "Course", "Year level");
+            if (fields == null) return;
+            staff.registerStudent(data, fields[0], fields[1], fields[2], fields[3]);
+            forms.saved(staff.searchStudent(data, fields[0]));
         }
     }
 
-    // Finds the loan and lets the librarian review it or go straight to inspection.
-    private void startReturn(boolean reviewLoan) {
-        String[] search = forms.ask("Find borrowed book", "Find loan", "ISBN");
-        if (search == null) return;
-        BorrowRecord loan = data.loanForReturn(search[0]);
-        if (reviewLoan && !forms.reviewReturn(loan)) return;
-        Book book = loan.getBook();
-        String condition = forms.condition(book);
-        if (condition != null) saveReturn(book.getIsbn(), condition);
+    // Continue from the last completed step, including a canceled payment.
+    private void handleLoan(BorrowRecord loan) {
+        String isbn = loan.getBook().getIsbn();
+        if (loan.getReturnDate() == null) {
+            String condition = forms.condition(loan);
+            if (condition != null) saveReturn(isbn, condition);
+        } else if (loan.getFee() != null && !loan.getFee().isPaid()) {
+            collect(isbn);
+        } else {
+            service(loan);
+        }
     }
 
     // Saves the completed inspection and asks for payment only if needed.
@@ -107,80 +91,31 @@ public class LibrarianScreen {
         String[] v = forms.input("Collect PHP " + fee.getAmount(), "Type PAID to confirm");
         if (v == null) return;
         if (!v[0].equalsIgnoreCase("PAID")) {
-            forms.message("Payment unconfirmed. Use Collect damage fee to retry.");
+            forms.message("Payment unconfirmed. Select the fee on the returned loan to retry.");
             return;
         }
         staff.collectDamageFee(data, isbn);
         forms.saved(loan.summary());
     }
 
-    // Saves a student record or opens a lookup.
-    private void studentAction(String action) {
-        if (action.equals("Search student") || action.equals("View loans and clearance")) {
-            viewStudent(action);
+    private void service(BorrowRecord loan) {
+        String id = loan.getStudent().getStudentId();
+        String isbn = loan.getBook().getIsbn();
+        String title = id + " - " + loan.getBook().getTitle();
+        int minimum = data.getPolicy().getServiceHoursPerDay();
+        int choice = forms.serviceChoice(loan);
+        if (choice == 0) {
+            String[] input = forms.input("Assign hours - " + title, "Required hours (minimum " + minimum + ")");
+            if (input == null) return;
+            staff.assignServiceHours(data, isbn, LibraryData.number(input[0], "Hours"));
+        } else if (choice == 1) {
+            String[] input = forms.input("Log hours - " + title, "Service date YYYY-MM-DD",
+                    "Hours (" + minimum + " to 24 per day)");
+            if (input == null) return;
+            staff.logServiceHours(data, isbn, LibraryData.date(input[0]), LibraryData.number(input[1], "Hours"));
+        } else {
             return;
         }
-        String[] fields = forms.input(action, "Student ID", "Name", "Course", "Year level");
-        if (fields == null) return;
-        if (action.equals("Register student")) {
-            staff.registerStudent(data, fields[0], fields[1], fields[2], fields[3]);
-        } else {
-            staff.updateStudent(data, fields[0], fields[1], fields[2], fields[3]);
-        }
-        forms.saved(staff.searchStudent(data, fields[0]));
-    }
-
-    // Looks up a student without saving a change.
-    private void viewStudent(String action) {
-        if (action.equals("Search student")) {
-            String[] fields = forms.ask(action, "Search", "Student ID");
-            if (fields != null) forms.message(staff.searchStudent(data, fields[0]));
-        } else {
-            String[] fields = forms.ask(action, "View", "Student ID");
-            if (fields != null) forms.message(staff.viewLoans(data, fields[0]));
-        }
-    }
-
-    // Service belongs to a specific loan, even when a student has several holds.
-    private void clearanceAction(String action) {
-        boolean assign = action.equals("Assign service hours");
-        boolean log = action.equals("Log service hours");
-        boolean unblock = action.equals("Unblock clearance");
-        String[] fields;
-        if (assign) {
-            fields = forms.input(action, "Student ID", "Required hours");
-        } else if (log) {
-            fields = forms.input("Verify and log service", "Student ID", "Service date YYYY-MM-DD", "Hours");
-        } else {
-            fields = forms.ask(action, unblock ? "Unblock" : "Block", "Student ID");
-        }
-        if (fields == null) return;
-
-        Student student = data.studentRecord(fields[0]);
-        data.trackOverdue();
-        ArrayList<BorrowRecord> holds = data.activeHolds(student);
-        if (holds.isEmpty()) {
-            if (unblock) {
-                forms.message(student.displayInfo() + "\nClearance is already clear.");
-                return;
-            }
-            throw new IllegalArgumentException("This student has no active overdue hold.");
-        }
-        BorrowRecord loan = forms.chooseHold(holds);
-        if (loan == null) return;
-
-        String isbn = loan.getBook().getIsbn();
-        if (assign) {
-            staff.assignServiceHours(data, isbn, LibraryData.number(fields[1], "Hours"));
-        } else if (log) {
-            staff.logServiceHours(data, isbn, LibraryData.date(fields[1]), LibraryData.number(fields[2], "Hours"));
-        } else if (unblock) {
-            staff.unblockClearance(data, isbn);
-        } else {
-            staff.blockClearance(data, isbn);
-        }
-        String summary = data.studentSummary(student);
-        if (assign || log) forms.saved(summary);
-        else forms.message(summary);
+        forms.saved(staff.searchStudent(data, id));
     }
 }

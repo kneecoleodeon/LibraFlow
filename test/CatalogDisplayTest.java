@@ -19,10 +19,12 @@ public class CatalogDisplayTest {
         Librarian staff = (Librarian) data.authenticate("lib", "lib123");
         Forms desk = new Forms(data, staff);
         desk.addPage("Dashboard", "Add book");
-        desk.addPage("Catalog");
-        desk.addPage("Borrowed books");
-        desk.addPage("Students");
+        desk.addPage("Catalog", "Add book");
+        desk.addPage("Borrowed books", "Issue book", "Process return");
+        desk.addPage("Students", "Register student");
         desk.addPage("Clearance");
+        BorrowRecord[] selected = {null};
+        desk.setLoanAction(loan -> selected[0] = loan);
         desk.show();
         Window window = SwingUtilities.getWindowAncestor(desk.getActions().get(0));
         try {
@@ -60,8 +62,13 @@ public class CatalogDisplayTest {
             staff.processReturn(data, "101", today, "Damaged", "Torn page", 50);
             desk.refresh();
             findButton(window, "Returned (1)").doClick(0);
-            if (findLabel(window, "Fee due PHP " + String.format("%.2f", 50.0)) == null) {
-                throw new AssertionError("Returned loan must show the unpaid damage fee");
+            JButton payment = findButton(window, "Collect fee for Noli Me Tangere");
+            if (payment == null || !payment.getText().equals(String.format("Collect PHP %.2f", 50.0))) {
+                throw new AssertionError("The returned loan must show the unpaid amount.");
+            }
+            payment.doClick(0);
+            if (selected[0] != data.openLoan("101")) {
+                throw new AssertionError("Payment must target the selected loan.");
             }
             staff.collectDamageFee(data, "101");
             desk.refresh();
@@ -72,6 +79,8 @@ public class CatalogDisplayTest {
             }
             Student juan = data.studentRecord("261-00001");
             BorrowRecord loan = data.activeHolds(juan).get(0);
+            findButton(window, "Return book 261-00001 Clean Code").doClick(0);
+            if (selected[0] != loan) throw new AssertionError("Wrong loan selected for return.");
             String isbn = loan.getBook().getIsbn();
             staff.processReturn(data, isbn, today.minusDays(1), "Good", "", 0);
             staff.assignServiceHours(data, isbn, 4);
@@ -81,11 +90,15 @@ public class CatalogDisplayTest {
                 throw new AssertionError("Returned loan must show outstanding service");
             }
             findButton(window, "Students").doClick(0);
-            if (findLabel(window, "Blocked") == null || findLabel(window, "2/4 hours") == null
+            if (findButton(window, "View 261-00001") == null
+                    || findLabel(window, "Blocked") == null || findLabel(window, "2/4 hours") == null
                     || !staff.searchStudent(data, juan.getStudentId()).contains("2/4 hours")) {
                 throw new AssertionError("Students must show the current hold and service progress.");
             }
             findButton(window, "Clearance").doClick(0);
+            if (findButton(window, "Log hours 261-00001 Clean Code") == null) {
+                throw new AssertionError("Clearance must offer the next service session.");
+            }
             staff.logServiceHours(data, isbn, today, 2);
             findButton(window, "Borrowed books").doClick(0);
             if (findLabel(window, "No open loans.") == null) throw new AssertionError("Cleared loan still listed");

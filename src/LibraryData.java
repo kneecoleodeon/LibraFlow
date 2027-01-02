@@ -195,17 +195,24 @@ public final class LibraryData {
     public ArrayList<Book> search(String keyword, String author) {
         require(keyword, "Search term");
         String term = keyword.trim().toLowerCase();
+        String[] words = term.split("\\s+");
         ArrayList<Book> matches = new ArrayList<>();
         for (Book book : books) {
-            boolean titleMatch = book.getTitle().toLowerCase().contains(term);
-            if (author == null) {
-                if (titleMatch || book.getAuthor().toLowerCase().contains(term)
-                        || book.getIsbn().toLowerCase().contains(term)) {
-                    matches.add(book);
-                }
-            } else if (titleMatch && book.getAuthor().toLowerCase().contains(author.trim().toLowerCase())) {
-                matches.add(book);
+            String title = book.getTitle().toLowerCase();
+            String writer = book.getAuthor().toLowerCase();
+            if (author != null) {
+                if (title.contains(term) && writer.contains(author.trim().toLowerCase())) matches.add(book);
+                continue;
             }
+            String details = title + " " + writer + " " + book.getIsbn().toLowerCase();
+            boolean found = true;
+            for (String word : words) {
+                if (!details.contains(word)) {
+                    found = false;
+                    break;
+                }
+            }
+            if (found) matches.add(book);
         }
         return matches;
     }

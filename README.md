@@ -86,18 +86,20 @@ java -cp bin Main
 ## Classroom walkthrough
 
 1. Log in with lib / lib123. Students have no accounts. Logout preserves the shared data until the program closes.
-2. Register student S1, Ana Cruz, BSCS, year 1. Search for S1. Try entering S1 again to check duplicate protection.
+2. In Students, register S1, Ana Cruz, BSCS, year 1. Search for S1 and select View to see the student's loans or edit their details. Try registering S1 again to check duplicate protection.
 3. In Borrowed books, choose Issue book. Enter ISBN 101 and student ID S1 in the same form. Check the book's availability and the student's name. Today's date is filled in. Select Save to see the due date seven days later. Try the same ISBN again to check that the system prevents a second loan.
-4. Choose Process return, find loan 101 and review the borrower. Select Inspect book condition, then Good. Save today's return date. Check availability and loan history. Cancel at any step before Save to leave the return unrecorded.
-5. Issue 103 (Pride and Prejudice) to S1. Use the Inspect book condition shortcut to look up 103 and go straight to inspection. Choose Damaged. Enter today's date, Torn page and 50, then Save. After collecting the money, type PAID and Save. If you cancel payment, use Collect damage fee to find and settle the unpaid charge.
-6. Use Track overdue. Juan Dela Cruz (261-00001) has 108 (Clean Code), borrowed nine days ago. Try issuing 101 to Juan. Clearance blocks borrowing. Return 108 as Good with yesterday's date. In Clearance, use student ID 261-00001 to assign 4 hours and log 2 hours for yesterday. Check that Students shows Blocked and 2/4 hours. Try the same date again and try early unblocking. Both should fail. Log 2 hours today. Check that 108 is available and Students shows Juan as Clear.
-7. Log out and use admin / admin123. Generate a report, try changing the minimum to 1, and back up data. The backup identifies the librarian who registered each student and the admin who set the borrowing rules. It includes loan history, sessions and fees. Passwords are excluded. Exiting the program clears all changes and the backup.
+4. Choose Process return and find loan 101. Review the borrower and choose Good in the inspection window. Save today's return date. Check availability in Catalog and loan history in Students. Canceling before Save leaves the return unrecorded.
+5. Issue 103 (Pride and Prejudice) to S1. Choose Process return, find 103 and select Damaged. Enter today's date, Torn page and 50, then Save. After collecting the money, type PAID and Save. To resume a canceled payment, open Borrowed books, filter by Returned and select the fee on that loan.
+6. In Borrowed books, select Overdue. Juan Dela Cruz (261-00001) has 108 (Clean Code), borrowed nine days ago. Try issuing 101 to Juan. Clearance blocks borrowing. In Clearance, search for 261-00001 and choose Return book. Return it as Good with yesterday's date. Choose Assign hours and enter 4. Under Service hours, log 2 hours for yesterday. Check that Students shows Blocked and 2/4 hours. Try the same date again to check duplicate protection. Log 2 hours today. Check that 108 is available and Students shows Juan as Clear.
+7. Log out and use admin / admin123. Open Reports & rules to see the current report. Try setting the daily minimum to 1, then choose Back up data. The backup identifies the librarian who registered each student and the admin who set the borrowing rules. It includes loan history, sessions and fees. Passwords are excluded. Exiting the program clears all changes and the backup.
 
 Bob (251-00001) is the second sample student. Initial limits are 7 days, 3 open loans and a minimum of 2 hours per service day. The librarian assigns at least one day's minimum and verifies one session per date for each hold. A returned book awaiting service or payment counts as borrowed until closure. Only unreturned books past their due dates count as overdue. No late fee is charged.
 
 ## Buttons and storage
 
-Search, Check and View show information. Find loan and Find fee open the next step. Save confirms a record change and shows Successful Save. The payment step is separate from recording the damage. Block and Unblock check the same clearance rules that the program applies automatically.
+Dashboard and Catalog match words across title, author and ISBN as you type. For example, try `pride austen`. The pencil edits a book and the trash icon removes an available book after confirmation.
+
+Save stores changes in memory and shows Successful Save. Recording damage and confirming payment are separate steps. Clearance shows the next action for each loan. The system automatically blocks overdue loans and restores student clearance when all holds are resolved.
 
 ## Lecture 6
 

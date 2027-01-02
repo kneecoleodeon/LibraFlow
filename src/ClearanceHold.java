@@ -21,6 +21,10 @@ public final class ClearanceHold {
         return "Blocked".equals(status);
     }
 
+    public int getRequiredHours() { return requiredHours; }
+
+    public int getHoursRendered() { return hoursRendered; }
+
     // Marks clearance as blocked.
     public void block() {
         status = "Blocked";

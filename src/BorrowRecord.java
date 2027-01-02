@@ -70,6 +70,14 @@ public class BorrowRecord {
         return hold != null && hold.isBlocked();
     }
 
+    public boolean needsHoursAssigned() {
+        return hasHold() && hold.getRequiredHours() == 0;
+    }
+
+    public boolean hasServiceSessions() {
+        return hold != null && hold.getHoursRendered() > 0;
+    }
+
     // Applies the overdue clearance rule.
     public void blockClearance(String id) {
         if (isOverdue() && hold == null) {
