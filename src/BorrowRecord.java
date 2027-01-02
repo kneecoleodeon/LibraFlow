@@ -173,6 +173,20 @@ public class BorrowRecord {
         closeIfReady();
     }
 
+    // The student and title already appear above the loan in the student record.
+    public String historyDetails() {
+        String text = "ISBN " + book.getIsbn() + "   ·   Borrowed " + borrowDate + "   ·   Due " + dueDate
+                + "\nIssued by " + issuedBy.displayInfo();
+        if (returnDate != null) text += "\nReturned " + returnDate + "   ·   " + bookCondition;
+        if (fee != null) {
+            text += "\nDamage fee " + fee.getFeeId() + "   ·   " + String.format("PHP %.2f", fee.getAmount())
+                    + " (" + fee.getStatus() + ")   ·   " + fee.getDamageNotes();
+        }
+        if (needsHoursAssigned()) text += "\nNext step   ·   " + serviceProgress();
+        else if (hold != null) text += "\nService   ·   " + hold.summary();
+        return text;
+    }
+
     // Formats the record for review and backup.
     public String summary() {
         String result = student.displayInfo() + " | " + book.getIsbn() + " " + book.getTitle()

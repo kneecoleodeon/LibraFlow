@@ -92,6 +92,9 @@ public class CatalogDisplayTest {
                 throw new AssertionError("Returned loan must show outstanding service");
             }
             findButton(window, "Students").doClick(0);
+            if (!loan.historyDetails().contains("2/4 hours") || !loan.historyDetails().contains("Good")) {
+                throw new AssertionError("Loan history must keep the inspection and service details.");
+            }
             if (findButton(window, "View 261-00001") == null
                     || findLabel(window, "Blocked") == null || findLabel(window, "2/4 hours") == null
                     || !staff.searchStudent(data, juan.getStudentId()).contains("2/4 hours")) {

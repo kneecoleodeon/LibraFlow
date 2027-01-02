@@ -9,9 +9,11 @@ import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.border.EmptyBorder;
+import javax.swing.text.DefaultCaret;
 
 // Shares the library dashboard, navigation and dialogs between staff screens.
 public class Forms {
+    private static final int RECORD_WIDTH = 414;
     private static final Color FOREST = new Color(18, 62, 36);
     private static final Color GOLD = new Color(232, 194, 86);
     private static final Color GREEN = new Color(30, 107, 60);
@@ -1042,10 +1044,89 @@ public class Forms {
         return action;
     }
 
+    private JPanel studentProfile(Student student) {
+        data.trackOverdue();
+        boolean clear = data.activeHolds(student).isEmpty();
+        JPanel profile = new JPanel(new BorderLayout(12, 14));
+        profile.setBorder(new EmptyBorder(8, 12, 6, 12));
+        JPanel identity = new JPanel(new BorderLayout(12, 0));
+        identity.add(avatar(student.getName()), BorderLayout.WEST);
+        JPanel name = new JPanel(new BorderLayout(0, 2));
+        JLabel heading = label(student.getName(), 20, INK);
+        heading.setToolTipText(student.getName());
+        name.add(heading, BorderLayout.NORTH);
+        String id = "Student ID  " + student.getStudentId();
+        JLabel number = plain(id, 13, MUTED);
+        number.setToolTipText(id);
+        name.add(number, BorderLayout.SOUTH);
+        identity.add(name, BorderLayout.CENTER);
+        profile.add(identity, BorderLayout.NORTH);
+
+        JPanel facts = new JPanel(new GridLayout(1, 3, 12, 0));
+        facts.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 1, 0, LINE), new EmptyBorder(10, 0, 10, 0)));
+        facts.add(recordField("Course", label(student.getCourse(), 14, INK)));
+        facts.add(recordField("Year level", label(student.getYearLevel(), 14, INK)));
+        facts.add(recordField("Clearance", badge(clear ? "Clear" : "Blocked", clear)));
+        profile.add(facts, BorderLayout.CENTER);
+
+        JPanel history = new JPanel(new BorderLayout(0, 6));
+        history.add(label("Loan history", 15, INK), BorderLayout.NORTH);
+        Box entries = Box.createVerticalBox();
+        for (BorrowRecord loan : data.getLoans()) {
+            if (loan.getStudent() == student) entries.add(loanEntry(loan), 0);
+        }
+        if (entries.getComponentCount() == 0) {
+            history.add(plain("No loans recorded.", 13, MUTED), BorderLayout.CENTER);
+        } else {
+            JScrollPane list = scroll(entries);
+            list.setPreferredSize(new Dimension(RECORD_WIDTH, Math.min(180, entries.getPreferredSize().height)));
+            history.add(list, BorderLayout.CENTER);
+        }
+        profile.add(history, BorderLayout.SOUTH);
+        profile.setPreferredSize(new Dimension(RECORD_WIDTH + 24, profile.getPreferredSize().height));
+        return profile;
+    }
+
+    private JPanel recordField(String caption, JLabel value) {
+        JPanel field = new JPanel(new BorderLayout(0, 4));
+        field.add(plain(caption, 12, MUTED), BorderLayout.NORTH);
+        value.setToolTipText(value.getText());
+        field.add(value, value.isOpaque() ? BorderLayout.WEST : BorderLayout.CENTER);
+        return field;
+    }
+
+    private JPanel loanEntry(BorrowRecord loan) {
+        JPanel row = new JPanel(new BorderLayout(0, 4));
+        row.setBorder(new EmptyBorder(4, 0, 8, 0));
+        JPanel title = new JPanel(new BorderLayout(10, 0));
+        JLabel book = label(loan.getBook().getTitle(), 14, INK);
+        book.setToolTipText(book.getText());
+        title.add(book, BorderLayout.CENTER);
+        String state = loan.isOpen() ? "Borrowed" : "Closed";
+        if (loan.isOverdue()) state = "Overdue";
+        else if (loan.isOpen() && loan.getReturnDate() != null) state = "Returned";
+        title.add(badge(state, !loan.isOpen() || state.equals("Borrowed")), BorderLayout.EAST);
+        row.add(title, BorderLayout.NORTH);
+        JTextArea details = new JTextArea();
+        // Loading the text must not scroll the book title out of view.
+        ((DefaultCaret) details.getCaret()).setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
+        details.setText(loan.historyDetails());
+        details.setEditable(false);
+        details.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        details.setForeground(MUTED);
+        details.setLineWrap(true);
+        details.setWrapStyleWord(true);
+        details.setSize(RECORD_WIDTH - UIManager.getInt("ScrollBar.width"), 1);
+        row.add(details, BorderLayout.CENTER);
+        row.setPreferredSize(new Dimension(1, row.getPreferredSize().height));
+        return row;
+    }
+
     private void viewStudent(Student student) {
         String id = student.getStudentId();
         Librarian librarian = (Librarian) staff;
-        if (dialog("Student record", messageBody(librarian.viewLoans(data, id)), 1, "Edit student", "Close") != 0) return;
+        if (dialog("Student record", studentProfile(student), 1, "Edit student", "Close") != 0) return;
         JTextField name = new JTextField(student.getName(), 24);
         JTextField course = new JTextField(student.getCourse(), 24);
         JTextField year = new JTextField(student.getYearLevel(), 24);
