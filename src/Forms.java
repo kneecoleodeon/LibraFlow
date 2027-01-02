@@ -1,4 +1,5 @@
 import java.awt.*;
+import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -100,32 +101,52 @@ public class Forms {
 
     // Gives actions a consistent size and a visible hover state.
     public static JButton button(String text, boolean primary) {
-        JButton button = surfaceButton(text);
+        JButton button = surfaceButton(text, 12, null);
         button.setForeground(primary ? Color.WHITE : GREEN);
-        button.setBackground(primary ? GREEN : MINT);
-        button.getModel().addChangeListener(e -> {
-            boolean hover = button.getModel().isRollover() || button.getModel().isPressed();
-            if (primary) button.setBackground(hover ? FOREST : GREEN);
-            else button.setBackground(hover ? new Color(210, 233, 218) : MINT);
-        });
+        styleHover(button, primary ? GREEN : MINT, primary ? FOREST : new Color(210, 233, 218));
         return button;
     }
 
-    private static JButton surfaceButton(String text) {
-        return surfaceButton(text, 12, null);
+    static void styleHover(AbstractButton button) {
+        styleHover(button, Color.WHITE, MINT);
+    }
+
+    // Tab navigation uses the same highlight as the pointer, without changing the border.
+    private static void styleHover(AbstractButton button, Color normal, Color hover) {
+        button.setFocusPainted(false);
+        button.setRolloverEnabled(true);
+        button.setBackground(normal);
+        class Highlight extends FocusAdapter {
+            private boolean tabbed;
+
+            void update() {
+                ButtonModel model = button.getModel();
+                boolean active = tabbed || model.isRollover() || model.isPressed();
+                button.setBackground(button.isEnabled() && active ? hover : normal);
+            }
+
+            @Override
+            public void focusGained(FocusEvent event) {
+                button.scrollRectToVisible(new Rectangle(0, 0, button.getWidth(), button.getHeight()));
+                FocusEvent.Cause cause = event.getCause();
+                tabbed = cause == FocusEvent.Cause.TRAVERSAL_FORWARD || cause == FocusEvent.Cause.TRAVERSAL_BACKWARD
+                        || cause == FocusEvent.Cause.TRAVERSAL;
+                update();
+            }
+
+            @Override
+            public void focusLost(FocusEvent event) {
+                tabbed = false;
+                update();
+            }
+        }
+        Highlight highlight = new Highlight();
+        button.addFocusListener(highlight);
+        button.addChangeListener(e -> highlight.update());
     }
 
     private static JButton surfaceButton(String text, int radius, Color edge) {
         JButton button = new JButton(text) {
-            // Tabbing through long lists must keep the focused action visible.
-            @Override
-            protected void processFocusEvent(FocusEvent event) {
-                super.processFocusEvent(event);
-                if (event.getID() == FocusEvent.FOCUS_GAINED) {
-                    scrollRectToVisible(new Rectangle(0, 0, getWidth(), getHeight()));
-                }
-            }
-
             // Paints the soft corners used in the original staff portal.
             @Override
             protected void paintComponent(Graphics g) {
@@ -143,7 +164,6 @@ public class Forms {
         };
         button.setFont(new Font("Segoe UI", Font.BOLD, 13));
         button.setForeground(GREEN);
-        button.setBackground(Color.WHITE);
         button.setContentAreaFilled(false);
         button.setOpaque(false);
         button.setBorder(new EmptyBorder(10, 15, 10, 15));
@@ -271,41 +291,22 @@ public class Forms {
     private JButton sidebarButton(String title) {
         boolean logout = title.equals("Log out");
         JButton button = new JButton(title) {
-            private boolean keyboardFocus;
-
-            @Override
-            protected void processFocusEvent(FocusEvent event) {
-                FocusEvent.Cause cause = event.getCause();
-                keyboardFocus = event.getID() == FocusEvent.FOCUS_GAINED
-                        && (cause == FocusEvent.Cause.TRAVERSAL_FORWARD
-                        || cause == FocusEvent.Cause.TRAVERSAL_BACKWARD
-                        || cause == FocusEvent.Cause.TRAVERSAL);
-                super.processFocusEvent(event);
-                repaint();
-            }
-
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D pen = (Graphics2D) g.create();
                 pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                boolean hover = getModel().isRollover() || getModel().isPressed();
-                if (logout) pen.setColor(hover ? MINT : Color.WHITE);
-                else if (isSelected()) pen.setColor(new Color(49, 90, 68));
-                else pen.setColor(hover ? new Color(34, 77, 52) : FOREST);
+                pen.setColor(isSelected() && FOREST.equals(getBackground())
+                        ? new Color(49, 90, 68) : getBackground());
                 pen.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
                 pen.setColor(GOLD);
                 if (isSelected()) pen.fillRoundRect(0, 10, 3, getHeight() - 20, 3, 3);
-                if (keyboardFocus) {
-                    pen.setStroke(new BasicStroke(2));
-                    pen.drawRoundRect(2, 2, getWidth() - 5, getHeight() - 5, 14, 14);
-                }
                 pen.dispose();
                 super.paintComponent(g);
             }
         };
         button.setContentAreaFilled(false);
-        button.setFocusPainted(false);
-        button.setRolloverEnabled(true);
+        if (logout) styleHover(button);
+        else styleHover(button, FOREST, new Color(34, 77, 52));
         button.setHorizontalAlignment(logout ? JButton.CENTER : JButton.LEFT);
         button.setFont(new Font("Segoe UI Semibold", Font.PLAIN, 14));
         button.setForeground(logout ? FOREST : MINT);
@@ -728,14 +729,15 @@ public class Forms {
         boolean active = filter.equals(name);
         Color edge = !page.equals("Dashboard") && !active ? LINE : null;
         JButton tab = surfaceButton(name + " (" + count + ")", 38, edge);
+        if (active && !page.equals("Dashboard")) styleHover(tab, GREEN, FOREST);
+        else styleHover(tab);
         tab.setForeground(active ? INK : MUTED);
         if (page.equals("Dashboard")) {
             tab.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 2, 0, active ? GREEN : Color.WHITE),
+                    BorderFactory.createMatteBorder(0, 0, 2, 0, active ? GREEN : new Color(0, 0, 0, 0)),
                     new EmptyBorder(5, 6, 6, 6)));
         } else {
             if (active) {
-                tab.setBackground(GREEN);
                 tab.setForeground(Color.WHITE);
             }
             int padding = smallScreen ? 9 : 14;
@@ -816,7 +818,7 @@ public class Forms {
         button.getAccessibleContext().setAccessibleName(name);
         button.setToolTipText(enabled ? name : "Close the loan before removing this book.");
         button.setBorder(new EmptyBorder(6, 6, 6, 6));
-        button.getModel().addChangeListener(e -> button.setBackground(button.getModel().isRollover() ? MINT : Color.WHITE));
+        styleHover(button);
         button.addActionListener(e -> {
             try {
                 changeBook(book, remove);
@@ -896,7 +898,8 @@ public class Forms {
         line.add(badge);
         cell.add(line, BorderLayout.NORTH);
         if (loanAction != null && loan.getFee() != null && !loan.getFee().isPaid()) {
-            JButton pay = surfaceButton(String.format("Collect PHP %.2f", loan.getFee().getAmount()));
+            JButton pay = surfaceButton(String.format("Collect PHP %.2f", loan.getFee().getAmount()), 12, null);
+            styleHover(pay);
             pay.setBorder(new EmptyBorder(0, 0, 0, 0));
             pay.setHorizontalAlignment(JButton.LEFT);
             pay.setToolTipText("Collect fee · " + note);
@@ -1039,6 +1042,7 @@ public class Forms {
 
     private JButton recordButton(String text, String record) {
         JButton action = surfaceButton(text, 10, LINE);
+        styleHover(action);
         action.setBorder(new EmptyBorder(7, 12, 7, 12));
         action.getAccessibleContext().setAccessibleName(text + " " + record);
         return action;
@@ -1233,6 +1237,10 @@ public class Forms {
 
     // Gives each dialog the same actions and treats closing as cancellation.
     private int dialog(String title, Object body, int defaultChoice, String... options) {
+        return showDialog(window, title, body, defaultChoice, options);
+    }
+
+    static int showDialog(JFrame owner, String title, Object body, int defaultChoice, String... options) {
         JOptionPane pane = new JOptionPane(body, JOptionPane.PLAIN_MESSAGE);
         JButton[] buttons = new JButton[options.length];
         for (int i = 0; i < options.length; i++) {
@@ -1241,7 +1249,7 @@ public class Forms {
             buttons[i].addActionListener(e -> pane.setValue(choice));
         }
         pane.setOptions(buttons);
-        JDialog dialog = pane.createDialog(window, title);
+        JDialog dialog = pane.createDialog(owner, title);
         dialog.getRootPane().setDefaultButton(buttons[defaultChoice]);
         dialog.setVisible(true);
         dialog.dispose();

@@ -95,12 +95,11 @@ public class LoginScreen {
 
         JCheckBox show = new JCheckBox("Show password");
         show.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        show.setBackground(Color.WHITE);
+        Forms.styleHover(show);
         char mask = password.getEchoChar();
         show.addActionListener(e -> password.setEchoChar(show.isSelected() ? (char) 0 : mask));
         JButton help = link("Forgot password?");
-        help.addActionListener(e -> JOptionPane.showMessageDialog(window,
-                "Ask the university librarian for help with your staff account."));
+        help.addActionListener(e -> message("Ask the university librarian for help with your staff account."));
         JPanel options = new JPanel(new BorderLayout());
         options.add(show, BorderLayout.WEST);
         options.add(help, BorderLayout.EAST);
@@ -143,14 +142,20 @@ public class LoginScreen {
 
     private JButton link(String text) {
         JButton link = new JButton(text);
+        Forms.styleHover(link);
         link.setFont(new Font("Segoe UI", Font.PLAIN, 13).deriveFont(
                 java.util.Collections.singletonMap(java.awt.font.TextAttribute.UNDERLINE,
                         java.awt.font.TextAttribute.UNDERLINE_ON)));
         link.setForeground(Forms.forest());
         link.setContentAreaFilled(false);
+        link.setOpaque(true);
         link.setBorder(new EmptyBorder(3, 3, 3, 3));
         link.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         return link;
+    }
+
+    private void message(String text) {
+        Forms.showDialog(window, "LibraFlow", text, 0, "OK");
     }
 
     // Checks credentials before opening a staff screen.
@@ -159,12 +164,12 @@ public class LoginScreen {
         String secret = new String(password.getPassword());
         password.setText("");
         if (name.isEmpty() || secret.trim().isEmpty()) {
-            JOptionPane.showMessageDialog(window, "Enter username and password.");
+            message("Enter username and password.");
             return;
         }
         User staff = data.authenticate(name, secret);
         if (staff == null) {
-            JOptionPane.showMessageDialog(window, "Incorrect username or password.");
+            message("Incorrect username or password.");
             return;
         }
         window.dispose();

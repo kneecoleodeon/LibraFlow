@@ -1,6 +1,9 @@
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.time.LocalDate;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -44,6 +47,23 @@ public class CatalogDisplayTest {
             if (remove == null || remove.isEnabled()) throw new AssertionError("A borrowed book can be removed.");
             JButton dashboard = findButton(window, "Dashboard");
             JButton catalog = findButton(window, "Catalog");
+            JButton good = Forms.button("Good", true);
+            if (good.isFocusPainted() || !good.isFocusable() || dashboard.isFocusPainted() || remove.isFocusPainted()) {
+                throw new AssertionError("Buttons must support keyboard focus without the default focus box.");
+            }
+            Color idle = good.getBackground();
+            for (FocusListener l : good.getFocusListeners()) {
+                l.focusGained(new FocusEvent(good, FocusEvent.FOCUS_GAINED, false, null, FocusEvent.Cause.TRAVERSAL_FORWARD));
+            }
+            if (good.getBackground().equals(idle)) {
+                throw new AssertionError("Tab focus must apply the button hover highlight.");
+            }
+            for (FocusListener l : good.getFocusListeners()) {
+                l.focusLost(new FocusEvent(good, FocusEvent.FOCUS_LOST));
+            }
+            if (!good.getBackground().equals(idle)) {
+                throw new AssertionError("Losing focus must restore the idle button background.");
+            }
             catalog.doClick(0);
             if (dashboard.isSelected() || !catalog.isSelected() || !dashboard.isFocusable()) {
                 throw new AssertionError("Only Catalog should be active, with Dashboard still keyboard accessible.");
