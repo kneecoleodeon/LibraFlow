@@ -11,16 +11,17 @@ public class LMSTest {
         System.out.println("PASS " + name);
     }
 
-    // Checks the lookups used before opening issue and return forms.
+    // Checks the lookups and validation used by the issue and return forms.
     private static void checkLookups() {
         LibraryData data = new LibraryData();
         Book book = data.availableBook("101");
         check(book.isAvailable() && book.getIsbn().equals("101"), "ISBN lookup leaves book available");
         try {
-            data.availableBook("108");
+            data.issueBook((Librarian) data.authenticate("lib", "lib123"), "251-00001", "108", LocalDate.now());
             check(false, "Borrowed book selected");
         } catch (IllegalArgumentException error) {
-            check(error.getMessage().equals("Book is not available"), "Stop before loan form");
+            check(error.getMessage().equals("Book is not available") && data.getLoans().size() == 1,
+                    "Reject duplicate issue without saving another loan");
         }
         try {
             data.availableBook("10");

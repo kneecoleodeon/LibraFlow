@@ -164,10 +164,14 @@ public class Forms {
         content.setBackground(Color.WHITE);
         content.setBorder(smallScreen ? new EmptyBorder(15, 16, 12, 16) : new EmptyBorder(34, 36, 26, 36));
         window.add(content, BorderLayout.CENTER);
-        search.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { updateResults(); }
-            public void removeUpdate(DocumentEvent e) { updateResults(); }
-            public void changedUpdate(DocumentEvent e) { updateResults(); }
+        onChange(search, this::updateResults);
+    }
+
+    private void onChange(JTextField input, Runnable update) {
+        input.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { update.run(); }
+            public void removeUpdate(DocumentEvent e) { update.run(); }
+            public void changedUpdate(DocumentEvent e) { update.run(); }
         });
     }
 
@@ -1016,6 +1020,57 @@ public class Forms {
             LibraryData.require(values[i], labels[i]);
         }
         return values;
+    }
+
+    // Preview both records while typing. Only Save creates the loan.
+    public void issueBook(Librarian librarian) {
+        JTextField isbn = new JTextField(24);
+        JTextField studentId = new JTextField(24);
+        JTextField date = new JTextField(LocalDate.now().toString(), 24);
+        JPanel bookField = field("ISBN", isbn);
+        JPanel studentField = field("Student ID", studentId);
+        String bookHint = "Enter the exact ISBN to check availability.";
+        String studentHint = "Enter the registered student ID.";
+        JLabel bookInfo = plain(bookHint, 13, MUTED);
+        JLabel studentInfo = plain(studentHint, 13, MUTED);
+        bookField.add(bookInfo, BorderLayout.SOUTH);
+        studentField.add(studentInfo, BorderLayout.SOUTH);
+        onChange(isbn, () -> {
+            String code = isbn.getText().trim();
+            Book book = data.findByIsbn(code);
+            if (book == null) bookInfo.setText(code.isEmpty() ? bookHint : "No matching ISBN.");
+            else bookInfo.setText(book.getStatus() + " - " + book.getTitle());
+            bookInfo.setForeground(book != null && book.isAvailable() ? GREEN : MUTED);
+            bookInfo.setToolTipText(bookInfo.getText());
+        });
+        onChange(studentId, () -> {
+            String id = studentId.getText().trim();
+            Student student = data.findStudent(id);
+            if (student == null) studentInfo.setText(id.isEmpty() ? studentHint : "No matching student.");
+            else studentInfo.setText(student.getName());
+            studentInfo.setForeground(student == null ? MUTED : GREEN);
+            studentInfo.setToolTipText(studentInfo.getText());
+        });
+
+        JPanel form = new JPanel(new BorderLayout(0, 12));
+        form.setBorder(new EmptyBorder(8, 10, 12, 10));
+        form.add(bookField, BorderLayout.NORTH);
+        form.add(studentField, BorderLayout.CENTER);
+        form.add(field("Borrow date YYYY-MM-DD", date), BorderLayout.SOUTH);
+        // Keep long preview text from widening the dialog after a failed save.
+        form.setPreferredSize(form.getPreferredSize());
+        while (dialog("Issue book", form, 0, "Save", "Cancel") == 0) {
+            try {
+                LibraryData.require(isbn.getText(), "ISBN");
+                LibraryData.require(studentId.getText(), "Student ID");
+                BorrowRecord loan = librarian.issueBook(data, studentId.getText(), isbn.getText(),
+                        LibraryData.date(date.getText().trim()));
+                saved("Due date " + loan.getDueDate() + "\n" + loan.summary());
+                return;
+            } catch (IllegalArgumentException error) {
+                message(error.getMessage());
+            }
+        }
     }
 
     // Shows the loan before the librarian starts the inspection.

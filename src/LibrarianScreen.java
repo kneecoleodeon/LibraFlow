@@ -46,7 +46,7 @@ public class LibrarianScreen {
             for (Book book : matches) result += book + "\n";
             forms.message(matches.isEmpty() ? "No matching books." : result);
         } else if (action.equals("Issue book")) {
-            issue();
+            forms.issueBook(staff);
         } else if (action.equals("Process return")) {
             startReturn(true);
         } else if (action.equals("Inspect book condition")) {
@@ -65,19 +65,6 @@ public class LibrarianScreen {
         } else {
             clearanceAction(action);
         }
-    }
-
-    // Checks the selected ISBN before opening the loan form.
-    private void issue() {
-        String[] search = forms.ask("Find book to issue", "Search", "ISBN");
-        if (search == null) return;
-        Book book = data.availableBook(search[0]);
-        String title = book.getStatus() + " - " + book.getIsbn() + " - " + book.getTitle();
-        String[] fields = forms.input(title, "Student ID", "Borrow date YYYY-MM-DD");
-        if (fields == null) return;
-        LocalDate date = LibraryData.date(fields[1]);
-        BorrowRecord loan = staff.issueBook(data, fields[0], book.getIsbn(), date);
-        forms.saved("Due date " + loan.getDueDate() + "\n" + loan.summary());
     }
 
     // Finds the loan and lets the librarian review it or go straight to inspection.

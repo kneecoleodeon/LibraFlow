@@ -265,7 +265,7 @@ public final class LibraryData {
         return summary + "\n" + result;
     }
 
-    // Finds the exact catalog entry before asking for a student ID.
+    // Recheck the exact ISBN before recording a loan.
     public Book availableBook(String isbn) {
         Book book = findByIsbn(isbn);
         if (book == null) throw new IllegalArgumentException("ISBN not found.");
