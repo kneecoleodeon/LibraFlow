@@ -22,33 +22,23 @@ public class AdminScreen {
         forms.show();
     }
 
-    // Routes a click and displays input errors.
     private void handle(String action) {
-        try {
-            if (action.equals("Add book")) forms.addBook();
-            else choose(action);
-        } catch (IllegalArgumentException error) {
-            forms.message(error.getMessage());
-        }
-        forms.refresh();
-    }
-
-    // Opens the selected staff task.
-    private void choose(String action) {
-        if (action.equals("Back up data")) {
+        if (action.equals("Add book")) {
+            forms.addBook();
+        } else if (action.equals("Back up data")) {
             forms.saved("Backup in memory\n" + staff.backupData(data));
         } else if (action.equals("Add librarian")) {
-            String[] v = forms.input(action, "Employee ID", "Name", "Username", "Password");
-            if (v == null) return;
-            staff.addLibrarian(data, v[0], v[1], v[2], v[3]);
-            forms.saved(v[1]);
+            forms.input(action, fields -> {
+                staff.addLibrarian(data, fields[0], fields[1], fields[2], fields[3]);
+                forms.saved(fields[1]);
+            }, "Employee ID", "Name", "Username", "Password");
         } else if (action.equals("Set borrowing rules")) {
-            String[] v = forms.input("Current rules - " + data.getPolicy(),
-                    "Loan days", "Max books", "Minimum hours per day");
-            if (v == null) return;
-            staff.setBorrowingRules(data, LibraryData.number(v[0], "Loan days"),
-                    LibraryData.number(v[1], "Max books"), LibraryData.number(v[2], "Hours"));
-            forms.saved(data.getPolicy().toString());
+            forms.input("Current rules - " + data.getPolicy(), fields -> {
+                staff.setBorrowingRules(data, LibraryData.number(fields[0], "Loan days"),
+                        LibraryData.number(fields[1], "Max books"), LibraryData.number(fields[2], "Hours"));
+                forms.saved(data.getPolicy().toString());
+            }, "Loan days", "Max books", "Minimum hours per day");
         }
+        forms.refresh();
     }
 }

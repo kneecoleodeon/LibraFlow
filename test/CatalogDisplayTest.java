@@ -4,7 +4,9 @@ import java.awt.Window;
 import java.time.LocalDate;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 // Run on a desktop to check the catalog as it appears to staff.
 public class CatalogDisplayTest {
@@ -107,9 +109,46 @@ public class CatalogDisplayTest {
                     || !staff.searchStudent(data, juan.getStudentId()).contains("Clearance Clear")) {
                 throw new AssertionError("Students must reflect completed service.");
             }
+            findButton(window, "Catalog").doClick(0);
+            checkBookRetry(desk, window, data);
             System.out.println("Catalog display check passed.");
         } finally {
             window.dispose();
+        }
+    }
+
+    // Correct only the duplicate ISBN. Title and author must survive the failed Save.
+    private static void checkBookRetry(Forms desk, Window window, LibraryData data) {
+        int[] attempts = {0};
+        Timer driver = new Timer(50, event -> {
+            for (Window dialog : window.getOwnedWindows()) {
+                if (!dialog.isShowing()) continue;
+                JButton ok = findButton(dialog, "OK");
+                if (ok != null) {
+                    ok.doClick(0);
+                } else if (++attempts[0] > 2) {
+                    findButton(dialog, "Cancel").doClick(0);
+                } else {
+                    if (attempts[0] == 1) {
+                        ((JTextField) findLabel(dialog, "Title").getLabelFor()).setText("Test title");
+                        ((JTextField) findLabel(dialog, "Author").getLabelFor()).setText("Test author");
+                    }
+                    JTextField isbn = (JTextField) findLabel(dialog, "ISBN").getLabelFor();
+                    isbn.setText(attempts[0] == 1 ? "101" : "QA-2");
+                    findButton(dialog, "Save").doClick(0);
+                }
+            }
+        });
+        driver.start();
+        try {
+            desk.addBook();
+        } finally {
+            driver.stop();
+        }
+        Book added = data.findByIsbn("QA-2");
+        if (attempts[0] != 2 || added == null || !added.getTitle().equals("Test title")
+                || !added.getAuthor().equals("Test author") || data.getBooks().size() != 5) {
+            throw new AssertionError("Retry must keep the entries and create exactly one book.");
         }
     }
 

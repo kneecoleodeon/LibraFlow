@@ -24,29 +24,20 @@ public class LibrarianScreen {
         forms.show();
     }
 
-    // Routes a click and displays input errors.
     private void handle(String action) {
-        try {
-            if (action.equals("Add book")) forms.addBook();
-            else choose(action);
-        } catch (IllegalArgumentException error) {
-            forms.message(error.getMessage());
-        }
-        forms.refresh();
-    }
-
-    private void choose(String action) {
-        if (action.equals("Issue book")) {
+        if (action.equals("Add book")) {
+            forms.addBook();
+        } else if (action.equals("Issue book")) {
             forms.issueBook(staff);
         } else if (action.equals("Process return")) {
-            String[] search = forms.ask("Find borrowed book", "Find loan", "ISBN");
-            if (search != null) handleLoan(data.loanForReturn(search[0]));
+            forms.ask("Find borrowed book", "Find loan", fields -> handleLoan(data.loanForReturn(fields[0])), "ISBN");
         } else if (action.equals("Register student")) {
-            String[] fields = forms.input(action, "Student ID", "Name", "Course", "Year level");
-            if (fields == null) return;
-            staff.registerStudent(data, fields[0], fields[1], fields[2], fields[3]);
-            forms.saved(staff.searchStudent(data, fields[0]));
+            forms.input(action, fields -> {
+                staff.registerStudent(data, fields[0], fields[1], fields[2], fields[3]);
+                forms.saved(staff.searchStudent(data, fields[0]));
+            }, "Student ID", "Name", "Course", "Year level");
         }
+        forms.refresh();
     }
 
     // Continue from the last completed step, including a canceled payment.
@@ -65,22 +56,18 @@ public class LibrarianScreen {
     // Saves the completed inspection and asks for payment only if needed.
     private void saveReturn(String isbn, String condition) {
         String title = "Return " + isbn + " - " + condition;
-        String[] fields;
-        String notes = "";
-        double amount = 0;
-        if (condition.equals("Damaged")) {
-            fields = forms.input(title, "Return date YYYY-MM-DD", "Damage notes", "Amount in PHP");
-            if (fields == null) return;
-            notes = fields[1];
-            amount = DamageFee.readAmount(fields[2]);
-        } else {
-            fields = forms.input(title, "Return date YYYY-MM-DD");
-            if (fields == null) return;
-        }
-        LocalDate date = LibraryData.date(fields[0]);
-        BorrowRecord loan = staff.processReturn(data, isbn, date, condition, notes, amount);
-        forms.saved(loan.summary());
-        if (loan.getFee() != null) collect(isbn);
+        boolean damaged = condition.equals("Damaged");
+        String[] labels = damaged
+                ? new String[]{"Return date YYYY-MM-DD", "Damage notes", "Amount in PHP"}
+                : new String[]{"Return date YYYY-MM-DD"};
+        forms.input(title, fields -> {
+            LocalDate date = LibraryData.date(fields[0]);
+            String notes = damaged ? fields[1] : "";
+            double amount = damaged ? DamageFee.readAmount(fields[2]) : 0;
+            BorrowRecord loan = staff.processReturn(data, isbn, date, condition, notes, amount);
+            forms.saved(loan.summary());
+            if (damaged) collect(isbn);
+        }, labels);
     }
 
     // Confirms receipt of the damage fee.
@@ -88,14 +75,13 @@ public class LibrarianScreen {
         BorrowRecord loan = data.openLoan(isbn);
         DamageFee fee = loan.unpaidFee();
 
-        String[] v = forms.input("Collect PHP " + fee.getAmount(), "Type PAID to confirm");
-        if (v == null) return;
-        if (!v[0].equalsIgnoreCase("PAID")) {
-            forms.message("Payment unconfirmed. Select the fee on the returned loan to retry.");
-            return;
-        }
-        staff.collectDamageFee(data, isbn);
-        forms.saved(loan.summary());
+        forms.input("Collect PHP " + fee.getAmount(), fields -> {
+            if (!fields[0].equalsIgnoreCase("PAID")) {
+                throw new IllegalArgumentException("Type PAID to confirm payment or cancel to collect later.");
+            }
+            staff.collectDamageFee(data, isbn);
+            forms.saved(loan.summary());
+        }, "Type PAID to confirm");
     }
 
     private void service(BorrowRecord loan) {
@@ -105,17 +91,15 @@ public class LibrarianScreen {
         int minimum = data.getPolicy().getServiceHoursPerDay();
         int choice = forms.serviceChoice(loan);
         if (choice == 0) {
-            String[] input = forms.input("Assign hours - " + title, "Required hours (minimum " + minimum + ")");
-            if (input == null) return;
-            staff.assignServiceHours(data, isbn, LibraryData.number(input[0], "Hours"));
+            forms.input("Assign hours - " + title, fields -> {
+                staff.assignServiceHours(data, isbn, LibraryData.number(fields[0], "Hours"));
+                forms.saved(staff.searchStudent(data, id));
+            }, "Required hours (minimum " + minimum + ")");
         } else if (choice == 1) {
-            String[] input = forms.input("Log hours - " + title, "Service date YYYY-MM-DD",
-                    "Hours (" + minimum + " to 24 per day)");
-            if (input == null) return;
-            staff.logServiceHours(data, isbn, LibraryData.date(input[0]), LibraryData.number(input[1], "Hours"));
-        } else {
-            return;
+            forms.input("Log hours - " + title, fields -> {
+                staff.logServiceHours(data, isbn, LibraryData.date(fields[0]), LibraryData.number(fields[1], "Hours"));
+                forms.saved(staff.searchStudent(data, id));
+            }, "Service date YYYY-MM-DD", "Hours (" + minimum + " to 24 per day)");
         }
-        forms.saved(staff.searchStudent(data, id));
     }
 }

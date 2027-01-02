@@ -115,6 +115,15 @@ public class Forms {
 
     private static JButton surfaceButton(String text, int radius, Color edge) {
         JButton button = new JButton(text) {
+            // Tabbing through long lists must keep the focused action visible.
+            @Override
+            protected void processFocusEvent(FocusEvent event) {
+                super.processFocusEvent(event);
+                if (event.getID() == FocusEvent.FOCUS_GAINED) {
+                    scrollRectToVisible(new Rectangle(0, 0, getWidth(), getHeight()));
+                }
+            }
+
             // Paints the soft corners used in the original staff portal.
             @Override
             protected void paintComponent(Graphics g) {
@@ -604,8 +613,10 @@ public class Forms {
             Student student = loan.getStudent();
             String details = student.getName() + "  ·  ";
             if (loan.getReturnDate() != null) details += "Returned, pending closure";
-            else details += (loan.isOverdue() ? "Overdue since " : "Due ")
-                    + loan.getDueDate().format(DateTimeFormatter.ofPattern("MMM d"));
+            else {
+                details += "Due " + loan.getDueDate().format(DateTimeFormatter.ofPattern("MMM d"));
+                if (loan.isOverdue()) details += " (overdue)";
+            }
             list.add(detail(loan.getBook().getTitle(), details));
         }
         if (list.getComponentCount() == 0) list.add(new JLabel("No open loans"));
@@ -1056,7 +1067,7 @@ public class Forms {
 
     private void removeLibrarian(Librarian person) {
         String prompt = "Remove " + person.getName() + " (" + person.getEmployeeId() + ")?";
-        if (dialog("Remove librarian", prompt, 1, "Remove", "Cancel") != 0) return;
+        if (dialog("Remove librarian", messageBody(prompt), 1, "Remove", "Cancel") != 0) return;
         ((Admin) staff).removeLibrarian(data, person.getEmployeeId());
         saved(person.getName());
         refresh();
@@ -1129,12 +1140,12 @@ public class Forms {
     }
 
     // Uses Save for forms that change a record.
-    public String[] input(String title, String... labels) {
-        return ask(title, "Save", labels);
+    public void input(String title, Consumer<String[]> save, String... labels) {
+        ask(title, "Save", save, labels);
     }
 
-    // Collects required fields and leaves Cancel available at every step.
-    public String[] ask(String title, String action, String... labels) {
+    // Keep the same fields for corrections when either form or record validation fails.
+    public void ask(String title, String action, Consumer<String[]> submit, String... labels) {
         JPanel form = new JPanel(new GridLayout(0, 1, 0, 12));
         form.setBorder(new EmptyBorder(8, 10, 12, 10));
         JTextField[] fields = new JTextField[labels.length];
@@ -1151,12 +1162,12 @@ public class Forms {
         }
         while (dialog(title, form, 0, action, "Cancel") == 0) {
             try {
-                return readFields(fields, labels);
+                submit.accept(readFields(fields, labels));
+                return;
             } catch (IllegalArgumentException error) {
                 message(error.getMessage());
             }
         }
-        return null;
     }
 
     // Reads each value and checks for empty fields.
@@ -1256,18 +1267,18 @@ public class Forms {
     }
 
     public void addBook() {
-        String[] fields = input("Add book", "ISBN", "Title", "Author");
-        if (fields == null) return;
-        if (staff instanceof Admin) ((Admin) staff).addBook(data, fields[0], fields[1], fields[2]);
-        else ((Librarian) staff).addBook(data, fields[0], fields[1], fields[2]);
-        saved(fields[1]);
+        input("Add book", fields -> {
+            if (staff instanceof Admin) ((Admin) staff).addBook(data, fields[0], fields[1], fields[2]);
+            else ((Librarian) staff).addBook(data, fields[0], fields[1], fields[2]);
+            saved(fields[1]);
+        }, "ISBN", "Title", "Author");
     }
 
     private void changeBook(Book book, boolean remove) {
         String isbn = book.getIsbn();
         if (remove) {
-            int answer = dialog("Remove book", "Remove " + book.getTitle() + " (" + isbn + ")?", 1, "Remove", "Cancel");
-            if (answer != 0) return;
+            String prompt = "Remove " + book.getTitle() + " (" + isbn + ")?";
+            if (dialog("Remove book", messageBody(prompt), 1, "Remove", "Cancel") != 0) return;
             if (staff instanceof Admin) ((Admin) staff).removeBook(data, isbn);
             else ((Librarian) staff).removeBook(data, isbn);
         } else {
